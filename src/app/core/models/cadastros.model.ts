@@ -83,6 +83,8 @@ export interface Produto {
   custoEstimado: number | null;
   margemPercentual: number | null;
   custoIncompleto: boolean | null;
+  /** Unidades que o estoque permite vender; null = sem ficha técnica (não controla estoque). */
+  disponivel: number | null;
 }
 
 export interface ProdutoRequest {

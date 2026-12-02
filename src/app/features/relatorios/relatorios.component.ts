@@ -4,9 +4,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { forkJoin } from 'rxjs';
 
-import { InsumoApi } from '../../core/http/cadastros-api.service';
+import { EstoqueAlertaService } from '../../core/estoque/estoque-alerta.service';
 import { Periodo, RelatorioApi } from '../../core/http/relatorio-api.service';
-import { Insumo, UNIDADE_SIGLA } from '../../core/models/cadastros.model';
 import { METODO_LABEL, MetodoPagamento } from '../../core/models/conta.model';
 import { Dre, Perda, PontoDiario, ProdutoVendido } from '../../core/models/relatorio.model';
 import {
@@ -198,12 +197,12 @@ function somarDias(s: string, n: number): string {
                 <li class="flex items-center gap-2">
                   <mat-icon class="!h-5 !w-5 !text-[20px]" style="color: var(--viz-warning)" aria-hidden="true">warning</mat-icon>
                   <span class="flex-1 truncate text-zinc-200">{{ i.nome }}</span>
-                  <span class="tabular-nums text-zinc-400">{{ qtd(i.quantidadeAtual, sigla(i)) }} / mín. {{ qtd(i.estoqueMinimo, sigla(i)) }}</span>
+                  <span class="tabular-nums text-zinc-400">{{ qtd(i.quantidadeAtual, 'un') }} / mín. {{ qtd(i.estoqueMinimo, 'un') }}</span>
                   <span class="sr-only">Abaixo do mínimo</span>
                 </li>
               } @empty {
                 <li class="flex items-center gap-2 text-zinc-400">
-                  <mat-icon class="!h-5 !w-5 !text-[20px]" style="color: var(--viz-good)" aria-hidden="true">check_circle</mat-icon>Nenhum insumo abaixo do mínimo
+                  <mat-icon class="!h-5 !w-5 !text-[20px]" style="color: var(--viz-good)" aria-hidden="true">check_circle</mat-icon>Nenhum item abaixo do mínimo
                 </li>
               }
             </ul>
@@ -221,7 +220,7 @@ function somarDias(s: string, n: number): string {
 })
 export class RelatoriosComponent implements OnInit {
   private readonly api = inject(RelatorioApi);
-  private readonly insumoApi = inject(InsumoApi);
+  private readonly estoque = inject(EstoqueAlertaService);
 
   protected readonly brl = brl;
   protected readonly brlEixo = brlEixo;
@@ -249,7 +248,6 @@ export class RelatoriosComponent implements OnInit {
   protected readonly serie = signal<PontoDiario[]>([]);
   protected readonly produtos = signal<ProdutoVendido[]>([]);
   protected readonly perdas = signal<Perda[]>([]);
-  private readonly insumos = signal<Insumo[]>([]);
 
   protected readonly customValido = computed(() => !!this.deCustom() && !!this.ateCustom() && this.deCustom() <= this.ateCustom());
 
@@ -291,7 +289,8 @@ export class RelatoriosComponent implements OnInit {
     return [...mapa.entries()].map(([nome, valor]) => ({ id: nome, nome, valor }));
   });
 
-  protected readonly estoqueBaixo = computed(() => this.insumos().filter((i) => i.abaixoDoMinimo));
+  /** Mesma fonte do alerta do topo e da tela de Estoque (itens por unidade; doses nunca entram). */
+  protected readonly estoqueBaixo = this.estoque.abaixoDoMinimo;
 
   protected readonly deltaLucro = computed(() => {
     const d = this.delta('lucroBruto');
@@ -358,10 +357,6 @@ export class RelatoriosComponent implements OnInit {
     return `${d}/${m}`;
   }
 
-  protected sigla(i: Insumo): string {
-    return UNIDADE_SIGLA[i.unidadeMedida];
-  }
-
   private carregar(): void {
     const p = this.periodo();
     this.carregando.set(true);
@@ -371,7 +366,6 @@ export class RelatoriosComponent implements OnInit {
       serie: this.api.serieDiaria(p),
       produtos: this.api.produtos(p),
       perdas: this.api.perdas(p),
-      insumos: this.insumoApi.listar(),
     }).subscribe({
       next: (r) => {
         this.dre.set(r.dre);
@@ -379,7 +373,7 @@ export class RelatoriosComponent implements OnInit {
         this.serie.set(r.serie);
         this.produtos.set(r.produtos);
         this.perdas.set(r.perdas);
-        this.insumos.set(r.insumos);
+        this.estoque.carregar();
         this.carregando.set(false);
       },
       error: () => this.carregando.set(false),

@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
@@ -9,6 +9,7 @@ import { MatRippleModule } from '@angular/material/core';
 import { map } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { EstoqueAlertaService } from '../../core/estoque/estoque-alerta.service';
 import { PERFIL_LABEL, Perfil } from '../../core/models/usuario.model';
 import { ConfirmDialogService } from '../../shared/components';
 
@@ -22,14 +23,13 @@ interface NavItem {
 
 const GESTORES: Perfil[] = ['ROLE_ADMIN', 'ROLE_GERENTE'];
 
-/** Itens do menu. As fases seguintes adicionam PDV, Contas, Relatorios... */
+/** Itens do menu (filtrados pelo perfil do usuario). */
 const NAV: NavItem[] = [
   { label: 'Início', icon: 'home', link: '/inicio' },
   { label: 'PDV', icon: 'point_of_sale', link: '/pdv' },
+  { label: 'Estoque', icon: 'warehouse', link: '/estoque' },
+  { label: 'Compras', icon: 'shopping_cart', link: '/compras', perfis: GESTORES },
   { label: 'Clientes', icon: 'badge', link: '/clientes' },
-  { label: 'Produtos', icon: 'local_bar', link: '/produtos', perfis: GESTORES },
-  { label: 'Insumos', icon: 'inventory_2', link: '/insumos', perfis: GESTORES },
-  { label: 'Lotes de compra', icon: 'shopping_cart', link: '/lotes-compra', perfis: GESTORES },
   { label: 'Relatórios', icon: 'insights', link: '/relatorios', perfis: GESTORES },
   { label: 'Usuários', icon: 'group', link: '/usuarios', perfis: ['ROLE_ADMIN'] },
 ];
@@ -84,6 +84,16 @@ const NAV: NavItem[] = [
           }
           <div class="flex-1"></div>
 
+          <!-- Alerta permanente de estoque baixo (icone + texto, nunca so cor) -->
+          @if (estoque.totalAlertas() > 0) {
+            <a routerLink="/estoque" [queryParams]="{ filtro: 'baixo' }"
+              class="flex items-center gap-2 rounded-lg border border-brand-400/40 bg-brand-400/10 px-3 py-1.5 text-sm font-medium text-brand-300 hover:bg-brand-400/20"
+              [attr.aria-label]="estoque.totalAlertas() + ' insumo(s) com estoque baixo ou zerado. Ver estoque.'">
+              <mat-icon class="!h-5 !w-5 !text-[20px]">warning</mat-icon>
+              <span>{{ estoque.totalAlertas() }}<span class="hidden sm:inline"> com estoque baixo</span></span>
+            </a>
+          }
+
           <button
             type="button"
             matRipple
@@ -114,9 +124,19 @@ const NAV: NavItem[] = [
     </mat-sidenav-container>
   `,
 })
-export class ShellComponent {
+export class ShellComponent implements OnDestroy {
   protected readonly auth = inject(AuthService);
+  protected readonly estoque = inject(EstoqueAlertaService);
   private readonly confirm = inject(ConfirmDialogService);
+
+  constructor() {
+    // Alerta de estoque baixo sempre atualizado enquanto o usuario estiver logado
+    this.estoque.iniciar();
+  }
+
+  ngOnDestroy(): void {
+    this.estoque.parar();
+  }
 
   protected readonly mobile = toSignal(
     inject(BreakpointObserver).observe('(max-width: 1023px)').pipe(map((r) => r.matches)),

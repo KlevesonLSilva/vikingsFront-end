@@ -112,7 +112,7 @@ import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.c
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
               @for (p of produtosFiltrados(); track p.id) {
                 <app-produto-card [nome]="p.nome" [preco]="p.precoVendaAtual" [subtitulo]="categoria() ? '' : p.categoria"
-                  (selecionar)="store.adicionar(p, multiplicador())" />
+                  [disponivel]="p.disponivel" (selecionar)="store.adicionar(p, multiplicador())" />
               } @empty {
                 <p class="col-span-full py-10 text-center text-zinc-500">Nenhum produto encontrado.</p>
               }

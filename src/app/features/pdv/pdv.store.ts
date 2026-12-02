@@ -5,6 +5,7 @@ import { ContaApi } from '../../core/http/conta-api.service';
 import { ProdutoApi } from '../../core/http/cadastros-api.service';
 import { Produto, UNIDADE_SIGLA, UnidadeMedida } from '../../core/models/cadastros.model';
 import { AbrirContaRequest, Conta, MetodoPagamento, OperacaoConta } from '../../core/models/conta.model';
+import { EstoqueAlertaService } from '../../core/estoque/estoque-alerta.service';
 import { ToastService } from '../../core/toast/toast.service';
 import { qtd } from '../../shared/utils/format';
 
@@ -18,6 +19,7 @@ export class PdvStore {
   private readonly api = inject(ContaApi);
   private readonly produtoApi = inject(ProdutoApi);
   private readonly toast = inject(ToastService);
+  private readonly estoque = inject(EstoqueAlertaService);
 
   // ---- estado
   private readonly _abertas = signal<Conta[]>([]);
@@ -104,7 +106,7 @@ export class PdvStore {
               this.toast.show('success', `${quantidade}× ${produto.nome} adicionado.`, undefined, 1500);
             }),
             catchError(() => EMPTY), // erro ja exibido pelo errorInterceptor
-            finalize(() => this._pendentes.update((n) => n - 1)),
+            finalize(() => this.concluirOperacao()),
           ),
         ),
       )
@@ -123,7 +125,7 @@ export class PdvStore {
     this._pendentes.update((n) => n + 1);
     return this.api.removerItem(c.id, itemId, devolver, quantidade, motivo).pipe(
       tap((op) => this.aplicar(op)),
-      finalize(() => this._pendentes.update((n) => n - 1)),
+      finalize(() => this.concluirOperacao()),
     );
   }
 
@@ -144,6 +146,15 @@ export class PdvStore {
   }
 
   // ---- auxiliares
+
+  /** Ao esvaziar a fila de operacoes, sincroniza disponibilidade dos produtos e o alerta de estoque. */
+  private concluirOperacao(): void {
+    this._pendentes.update((n) => n - 1);
+    if (this._pendentes() === 0) {
+      this.carregarProdutos();
+      this.estoque.carregar();
+    }
+  }
 
   private aplicar(op: OperacaoConta): void {
     this.substituir(op.conta);

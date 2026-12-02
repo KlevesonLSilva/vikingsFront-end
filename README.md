@@ -14,6 +14,7 @@ A URL da API fica em `src/environments/environment.ts` (padrão `http://localhos
 src/app/
   core/
     auth/        AuthService (sessão em signals), guards (authGuard, guestGuard, roleGuard)
+    estoque/     EstoqueAlertaService (signals): alerta permanente de estoque baixo no topo
     http/        interceptors (JWT, erros -> toast), CrudApi base, APIs (cadastros, contas, relatórios)
     toast/       ToastService + ToastContainerComponent
     models/
@@ -24,8 +25,12 @@ src/app/
     utils/       formatação (R$, %, CPF, eixos), validadores
   features/
     auth/ layout/ inicio/ usuarios/
-    clientes/ insumos/ lotes/ produtos/      (Fase 2)
+    clientes/    cadastro de clientes membros
     pdv/         PdvStore (signals), mesas, comanda, remoção, pagamento   (Fase 4)
+    estoque/     cadastro ÚNICO de itens à venda: por unidade (controla estoque) ou por dose
+                 (venda livre). Todos consultam; ADMIN/GERENTE cadastram/editam/ajustam
+    compras/     entrada de estoque; item digitado que não existe é cadastrado automaticamente
+                 (/produtos, /insumos e /lotes-compra redirecionam para Estoque/Compras)
     relatorios/  DRE e dashboards                                        (Fase 5)
 ```
 

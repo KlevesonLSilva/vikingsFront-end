@@ -33,30 +33,38 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pdv/pdv-conta.component').then((m) => m.PdvContaComponent),
       },
       {
+        path: 'estoque',
+        title: 'Estoque · Vikings Bar',
+        loadComponent: () => import('./features/estoque/estoque.component').then((m) => m.EstoqueComponent),
+      },
+      {
         path: 'clientes',
         title: 'Clientes · Vikings Bar',
         loadComponent: () => import('./features/clientes/clientes.component').then((m) => m.ClientesComponent),
       },
       {
+        // Produtos e insumos foram unificados na tela de Estoque (cadastro unico de itens)
         path: 'produtos',
-        title: 'Produtos · Vikings Bar',
-        canActivate: [roleGuard],
-        data: { roles: GESTORES },
-        loadComponent: () => import('./features/produtos/produtos.component').then((m) => m.ProdutosComponent),
+        pathMatch: 'full',
+        redirectTo: 'estoque',
       },
       {
+        // A antiga tela de Insumos foi unificada com a de Estoque
         path: 'insumos',
-        title: 'Insumos · Vikings Bar',
+        pathMatch: 'full',
+        redirectTo: 'estoque',
+      },
+      {
+        path: 'compras',
+        title: 'Compras · Vikings Bar',
         canActivate: [roleGuard],
         data: { roles: GESTORES },
-        loadComponent: () => import('./features/insumos/insumos.component').then((m) => m.InsumosComponent),
+        loadComponent: () => import('./features/compras/compras.component').then((m) => m.ComprasComponent),
       },
       {
         path: 'lotes-compra',
-        title: 'Lotes de compra · Vikings Bar',
-        canActivate: [roleGuard],
-        data: { roles: GESTORES },
-        loadComponent: () => import('./features/lotes/lotes.component').then((m) => m.LotesComponent),
+        pathMatch: 'full',
+        redirectTo: 'compras',
       },
       {
         path: 'relatorios',
