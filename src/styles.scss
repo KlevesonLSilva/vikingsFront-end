@@ -32,14 +32,52 @@ body {
   height: 100%;
 }
 
+// Tokens de visualizacao de dados (paleta categorica validada contra a superficie #18181b:
+// lightness band, chroma, CVD all-pairs, normal-vision e contraste — todos PASS).
+// A cor segue a ENTIDADE: Receita/Pix = 1, Custo/Cartao = 2, Dinheiro = 3.
+:root {
+  --viz-series-1: #338ced; // azul
+  --viz-series-2: #e76624; // laranja
+  --viz-series-3: #00a888; // agua
+  --viz-grid: #2a2a2e; // hairline, um passo acima da superficie
+  --viz-baseline: #474747;
+  --viz-text-primary: #efefef;
+  --viz-text-secondary: #9c9c9c;
+  --viz-surface: #18181b;
+  --viz-good: #53c556; // texto de variacao positiva
+  --viz-critical: #eb6263;
+  --viz-warning: #fbb315;
+}
+
 body {
   margin: 0;
   @apply bg-surface-base font-sans text-zinc-100 antialiased;
 }
 
-// Foco visivel e acessivel em todo o sistema
+// Foco visivel e acessivel em todo o sistema (botoes, links, cards...)
 :focus-visible {
   @apply outline-none ring-2 ring-brand-400 ring-offset-2 ring-offset-surface-base;
+}
+
+// Campos de texto ja indicam foco pela propria borda (Material outline / app-search-input):
+// sem o anel global, que desenhava um retangulo extra DENTRO do campo.
+input:focus-visible,
+textarea:focus-visible,
+.mat-mdc-select:focus-visible,
+.mat-mdc-form-field :focus-visible {
+  @apply ring-0 ring-offset-0;
+  box-shadow: none;
+}
+
+// Remove as setas nativas dos campos numericos (pequenas demais para toque e desalinhadas)
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 // Material Symbols (icones)

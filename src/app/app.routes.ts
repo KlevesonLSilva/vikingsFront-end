@@ -59,6 +59,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/lotes/lotes.component').then((m) => m.LotesComponent),
       },
       {
+        path: 'relatorios',
+        title: 'Relatórios · Vikings Bar',
+        canActivate: [roleGuard],
+        data: { roles: GESTORES },
+        loadComponent: () => import('./features/relatorios/relatorios.component').then((m) => m.RelatoriosComponent),
+      },
+      {
         path: 'usuarios',
         title: 'Usuários · Vikings Bar',
         canActivate: [roleGuard],

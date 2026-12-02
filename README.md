@@ -14,18 +14,26 @@ A URL da API fica em `src/environments/environment.ts` (padrão `http://localhos
 src/app/
   core/
     auth/        AuthService (sessão em signals), guards (authGuard, guestGuard, roleGuard)
-    http/        authInterceptor (Bearer JWT), errorInterceptor (erros globais -> ToastService)
+    http/        interceptors (JWT, erros -> toast), CrudApi base, APIs (cadastros, contas, relatórios)
     toast/       ToastService + ToastContainerComponent
     models/
-  shared/components/   button, card, stat-card, page-header, data-table, confirm-dialog
+  shared/
+    components/  button, card, stat-card, page-header, data-table, confirm-dialog, badge,
+                 search-input, quantity-stepper, produto-card, mesa-card,
+                 charts/ (line-chart, bar-list, segmented-bar)
+    utils/       formatação (R$, %, CPF, eixos), validadores
   features/
-    auth/        tela de login
-    layout/      shell (menu lateral por perfil + barra superior)
-    inicio/      painel inicial
-    usuarios/    gestão de usuários (somente ADMIN)
+    auth/ layout/ inicio/ usuarios/
+    clientes/ insumos/ lotes/ produtos/      (Fase 2)
+    pdv/         PdvStore (signals), mesas, comanda, remoção, pagamento   (Fase 4)
+    relatorios/  DRE e dashboards                                        (Fase 5)
 ```
 
 ## Convenções
 - Rotas administrativas: `canActivate: [roleGuard], data: { roles: ['ROLE_ADMIN', ...] }`.
 - Para tratar um erro HTTP manualmente sem toast: `context: new HttpContext().set(SILENCIAR_ERRO, true)`.
-- Cor de destaque: `brand-*` (amber) no Tailwind; superfícies: `surface`, `surface-base`, `surface-raised`, `surface-border`.
+- Cor de destaque: `brand-*` (amber); superfícies: `surface`, `surface-base`, `surface-raised`, `surface-border`.
+- **Gráficos:** cores de série via `--viz-series-1..3` (paleta validada para daltonismo/contraste contra a
+  superfície `#18181b`). A cor segue a entidade (Pix = 1, Cartão = 2, Dinheiro = 3; Receita = 1, Custo = 2).
+  Texto de gráfico usa `--viz-text-*`, nunca a cor da série. Um eixo por gráfico.
+- `input` dentro de `mat-form-field` não recebe o anel de foco global (o Material já indica o foco).

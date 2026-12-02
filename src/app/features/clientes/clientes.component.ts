@@ -54,7 +54,7 @@ import { cpfValidator } from '../../shared/utils/validators';
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>CPF</mat-label>
-            <input matInput formControlName="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" />
+            <input matInput formControlName="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" (blur)="formatarCpfDigitado()" />
             @if (form.controls.cpf.hasError('cpf')) {
               <mat-error>CPF inválido</mat-error>
             } @else if (form.controls.cpf.hasError('required')) {
@@ -155,6 +155,11 @@ export class ClientesComponent implements OnInit {
     this.editando.set(c ?? null);
     this.form.reset({ nome: c?.nome ?? '', cpf: formatarCpf(c?.cpf), telefone: c?.telefone ?? '' });
     this.formAberto.set(true);
+  }
+
+  formatarCpfDigitado(): void {
+    const c = this.form.controls.cpf;
+    c.setValue(formatarCpf(c.value));
   }
 
   fecharForm(): void {

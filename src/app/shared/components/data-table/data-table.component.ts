@@ -88,6 +88,7 @@ export class DataTableComponent<T> {
   }
 
   protected alinhamento(col: DataTableColumn<T>): string {
-    return col.align === 'right' ? '!text-right' : col.align === 'center' ? '!text-center' : '';
+    // numeros alinhados a direita usam algarismos tabulares (colunas alinham verticalmente)
+    return col.align === 'right' ? '!text-right tabular-nums' : col.align === 'center' ? '!text-center' : '';
   }
 }

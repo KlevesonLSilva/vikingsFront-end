@@ -9,7 +9,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   selector: 'app-card',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  // min-w-0: em grids, o card encolhe com a coluna em vez de ser alargado pelo conteudo
+  host: { class: 'block min-w-0' },
   template: `
     <section class="rounded-xl border border-surface-border bg-surface shadow-lg shadow-black/20">
       @if (title()) {

@@ -28,11 +28,11 @@ import { brl } from '../../shared/utils/format';
       <app-stat-card label="Aguardando pagamento" [value]="fechadas().length" icon="hourglass_top" [hint]="'A receber: ' + aReceber()" />
     </div>
 
-    <app-card class="mt-6" title="Próximos módulos">
-      <ul class="list-inside list-disc space-y-1 text-sm text-zinc-300">
-        <li>DRE (receita × custo × perdas) e dashboards gerenciais</li>
-      </ul>
-    </app-card>
+    @if (gestor()) {
+      <app-card class="mt-6" title="Resultado do mês" subtitle="DRE, receita × custo, perdas e ranking de produtos">
+        <a routerLink="/relatorios"><app-button variant="secondary" icon="insights">Abrir relatórios</app-button></a>
+      </app-card>
+    }
   `,
 })
 export class InicioComponent implements OnInit {
@@ -41,6 +41,8 @@ export class InicioComponent implements OnInit {
 
   protected readonly abertas = signal<Conta[]>([]);
   protected readonly fechadas = signal<Conta[]>([]);
+
+  protected readonly gestor = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE'));
 
   protected readonly perfil = computed(() => {
     const p = this.auth.perfil();

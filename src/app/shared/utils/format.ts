@@ -16,6 +16,18 @@ export function brlUnitario(v: number | null | undefined): string {
   return v === null || v === undefined ? '—' : BRL_DETALHADO.format(v);
 }
 
+/** Eixos: R$ inteiro abaixo de 10 mil; compacto acima (R$ 12,5 mil / R$ 1,2 mi). */
+export function brlEixo(v: number): string {
+  if (Math.abs(v) >= 1_000_000) return `R$ ${(v / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`;
+  if (Math.abs(v) >= 10_000) return `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`;
+  return `R$ ${v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 && v % 1 !== 0 ? 2 : 0 })}`;
+}
+
+/** Variacao percentual entre periodos; null quando a base e zero. */
+export function variacao(atual: number, anterior: number): number | null {
+  return anterior === 0 ? null : ((atual - anterior) / Math.abs(anterior)) * 100;
+}
+
 /** Quantidade com ate 3 casas decimais. */
 export function qtd(v: number | null | undefined, sufixo = ''): string {
   if (v === null || v === undefined) return '—';

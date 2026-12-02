@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { label: 'Produtos', icon: 'local_bar', link: '/produtos', perfis: GESTORES },
   { label: 'Insumos', icon: 'inventory_2', link: '/insumos', perfis: GESTORES },
   { label: 'Lotes de compra', icon: 'shopping_cart', link: '/lotes-compra', perfis: GESTORES },
+  { label: 'Relatórios', icon: 'insights', link: '/relatorios', perfis: GESTORES },
   { label: 'Usuários', icon: 'group', link: '/usuarios', perfis: ['ROLE_ADMIN'] },
 ];
 

@@ -71,7 +71,7 @@ const arred = (v: number) => Math.round(v * 100) / 100;
           <mat-label>Valor deste pagamento</mat-label>
           <span matTextPrefix>R$&nbsp;</span>
           <input matInput type="number" min="0.01" step="0.01" [max]="conta().saldoRestante"
-            [ngModel]="valorEfetivo()" (ngModelChange)="valor.set($event)" />
+            [ngModel]="valor() ?? valorEfetivo().toFixed(2)" (ngModelChange)="valor.set($event)" />
           @if (excede()) {
             <mat-hint class="!text-red-300">Maior que o restante</mat-hint>
           }

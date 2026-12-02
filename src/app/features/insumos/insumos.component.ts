@@ -78,7 +78,7 @@ import { AjusteEstoqueDialogComponent } from './ajuste-estoque-dialog.component'
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Estoque mínimo</mat-label>
-            <input matInput type="number" min="0" step="any" formControlName="estoqueMinimo" />
+            <input matInput type="number" min="0" step="any" formControlName="estoqueMinimo" placeholder="0" />
             <span matTextSuffix>{{ siglaForm() }}</span>
             <mat-hint>Gera alerta de estoque baixo</mat-hint>
           </mat-form-field>
@@ -162,7 +162,8 @@ export class InsumosComponent implements OnInit {
     nome: ['', [Validators.required, Validators.maxLength(120)]],
     // Sem valor padrao: o usuario precisa escolher a unidade explicitamente
     unidadeMedida: this.fb.control<UnidadeMedida | null>(null, Validators.required),
-    estoqueMinimo: this.fb.control<number | null>(0, Validators.min(0)),
+    // Vazio = 0 no backend (evita "05" ao digitar sobre o zero)
+    estoqueMinimo: this.fb.control<number | null>(null, Validators.min(0)),
   });
 
   private readonly unidadeSelecionada = toSignal(this.form.controls.unidadeMedida.valueChanges, { initialValue: null });
@@ -190,7 +191,7 @@ export class InsumosComponent implements OnInit {
 
   abrirForm(i?: Insumo): void {
     this.editando.set(i ?? null);
-    this.form.reset({ nome: i?.nome ?? '', unidadeMedida: i?.unidadeMedida ?? null, estoqueMinimo: i?.estoqueMinimo ?? 0 });
+    this.form.reset({ nome: i?.nome ?? '', unidadeMedida: i?.unidadeMedida ?? null, estoqueMinimo: i?.estoqueMinimo || null });
     this.formAberto.set(true);
   }
 
