@@ -66,6 +66,12 @@ export interface OperacaoConta {
   alertasEstoque: AlertaEstoque[];
 }
 
+/** Venda direta (balcão): itens + pagamento(s) que somam exatamente o total. */
+export interface VendaDiretaRequest {
+  itens: { produtoId: number; quantidade: number }[];
+  pagamentos: { valorPago: number; metodo: MetodoPagamento }[];
+}
+
 export interface AbrirContaRequest {
   tipo: TipoConta;
   identificacaoMesa?: string | null;

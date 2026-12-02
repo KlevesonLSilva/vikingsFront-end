@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AbrirContaRequest, Conta, MetodoPagamento, OperacaoConta, StatusConta } from '../models/conta.model';
+import { AbrirContaRequest, Conta, MetodoPagamento, OperacaoConta, StatusConta, VendaDiretaRequest } from '../models/conta.model';
 
 @Injectable({ providedIn: 'root' })
 export class ContaApi {
@@ -20,6 +20,11 @@ export class ContaApi {
 
   abrir(req: AbrirContaRequest): Observable<Conta> {
     return this.http.post<Conta>(this.url, req);
+  }
+
+  /** Lança, fecha e recebe numa única transação (cliente que paga na hora no balcão). */
+  vendaDireta(req: VendaDiretaRequest): Observable<OperacaoConta> {
+    return this.http.post<OperacaoConta>(`${this.url}/venda-direta`, req);
   }
 
   cancelar(id: number): Observable<void> {

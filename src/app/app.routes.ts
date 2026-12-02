@@ -28,6 +28,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pdv/pdv-mesas.component').then((m) => m.PdvMesasComponent),
       },
       {
+        path: 'pdv/venda-direta',
+        title: 'Venda direta · Vikings Bar',
+        canActivate: [roleGuard],
+        data: { roles: ['ROLE_ADMIN', 'ROLE_GERENTE', 'ROLE_CAIXA'] },
+        loadComponent: () => import('./features/pdv/venda-direta.component').then((m) => m.VendaDiretaComponent),
+      },
+      {
         path: 'pdv/contas/:id',
         title: 'Comanda · Vikings Bar',
         loadComponent: () => import('./features/pdv/pdv-conta.component').then((m) => m.PdvContaComponent),

@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { interval } from 'rxjs';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { Conta } from '../../core/models/conta.model';
 import { ButtonComponent, MesaCardComponent, PageHeaderComponent } from '../../shared/components';
 import { brl } from '../../shared/utils/format';
@@ -22,6 +23,9 @@ type Aba = 'ABERTAS' | 'FECHADAS';
   template: `
     <app-page-header title="PDV" subtitle="Mesas e contas em atendimento" icon="point_of_sale">
       <app-button variant="secondary" icon="refresh" ariaLabel="Atualizar" (click)="store.carregarContas()" />
+      @if (podeReceber()) {
+        <app-button variant="secondary" icon="shopping_bag" size="lg" (click)="vendaDireta()">Venda direta</app-button>
+      }
       <app-button icon="add" size="lg" (click)="abrirConta()">Abrir conta</app-button>
     </app-page-header>
 
@@ -61,6 +65,7 @@ type Aba = 'ABERTAS' | 'FECHADAS';
 })
 export class PdvMesasComponent implements OnInit {
   protected readonly store = inject(PdvStore);
+  private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -90,6 +95,13 @@ export class PdvMesasComponent implements OnInit {
         this.agora.set(Date.now());
         this.store.carregarContas();
       });
+  }
+
+  /** Venda direta recebe na hora: mesmos perfis que fecham conta e registram pagamento. */
+  protected readonly podeReceber = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE', 'ROLE_CAIXA'));
+
+  vendaDireta(): void {
+    this.router.navigate(['/pdv/venda-direta']);
   }
 
   abrirConta(): void {

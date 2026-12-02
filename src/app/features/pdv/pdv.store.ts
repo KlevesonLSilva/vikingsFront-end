@@ -42,9 +42,6 @@ export class PdvStore {
     [...new Set(this._produtos().map((p) => p.categoria))].sort((a, b) => a.localeCompare(b)),
   );
 
-  readonly mesasOcupadas = computed(
-    () => new Set(this._abertas().map((c) => (c.identificacaoMesa ?? '').toLowerCase()).filter(Boolean)),
-  );
 
   // ---- carregamento
 

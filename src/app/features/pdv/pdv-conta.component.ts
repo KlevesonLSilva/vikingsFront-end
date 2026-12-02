@@ -7,7 +7,6 @@ import {
   effect,
   inject,
   input,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -24,10 +23,9 @@ import {
   BadgeComponent,
   ButtonComponent,
   ConfirmDialogService,
-  ProdutoCardComponent,
-  SearchInputComponent,
 } from '../../shared/components';
-import { brl, normalizar } from '../../shared/utils/format';
+import { brl } from '../../shared/utils/format';
+import { CatalogoProdutosComponent } from './catalogo-produtos.component';
 import { PagamentoPanelComponent } from './pagamento-panel.component';
 import { PdvStore } from './pdv.store';
 import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.component';
@@ -43,8 +41,7 @@ import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.c
     BadgeComponent,
     ButtonComponent,
     PagamentoPanelComponent,
-    ProdutoCardComponent,
-    SearchInputComponent,
+    CatalogoProdutosComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -85,38 +82,7 @@ import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.c
         <!-- Coluna esquerda: catalogo (aberta) ou pagamento (fechada/paga) -->
         <div class="min-w-0">
           @if (c.status === 'ABERTA') {
-            <div class="mb-3 flex flex-col gap-3 xl:flex-row xl:items-center">
-              <app-search-input class="w-full xl:max-w-xs" placeholder="Buscar produto" [(value)]="busca" />
-              <div class="flex items-center gap-2" role="radiogroup" aria-label="Quantidade por toque">
-                <span class="text-sm text-zinc-400">Qtd/toque</span>
-                @for (q of multiplicadores; track q) {
-                  <button type="button" role="radio" [attr.aria-checked]="multiplicador() === q"
-                    class="h-9 w-9 rounded-lg border text-sm font-bold transition-colors"
-                    [class]="multiplicador() === q ? 'border-brand-400 bg-brand-400 text-zinc-950' : 'border-surface-border text-zinc-200 hover:border-brand-400'"
-                    (click)="multiplicador.set(q)">{{ q }}</button>
-                }
-              </div>
-            </div>
-
-            <div class="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Categorias">
-              <button type="button" class="shrink-0 rounded-full border px-4 py-1.5 text-sm transition-colors"
-                [class]="categoria() === null ? 'border-brand-400 bg-brand-400/15 text-brand-300' : 'border-surface-border text-zinc-300'"
-                (click)="categoria.set(null)">Todos</button>
-              @for (cat of store.categorias(); track cat) {
-                <button type="button" class="shrink-0 rounded-full border px-4 py-1.5 text-sm transition-colors"
-                  [class]="categoria() === cat ? 'border-brand-400 bg-brand-400/15 text-brand-300' : 'border-surface-border text-zinc-300'"
-                  (click)="categoria.set(cat)">{{ cat }}</button>
-              }
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-              @for (p of produtosFiltrados(); track p.id) {
-                <app-produto-card [nome]="p.nome" [preco]="p.precoVendaAtual" [subtitulo]="categoria() ? '' : p.categoria"
-                  [disponivel]="p.disponivel" (selecionar)="store.adicionar(p, multiplicador())" />
-              } @empty {
-                <p class="col-span-full py-10 text-center text-zinc-500">Nenhum produto encontrado.</p>
-              }
-            </div>
+            <app-catalogo-produtos [produtos]="store.produtos()" (selecionar)="store.adicionar($event.produto, $event.quantidade)" />
           } @else if (podeFechar()) {
             <app-pagamento-panel [conta]="c" (reabrir)="reabrir()" (quitada)="aoQuitar()" />
           } @else {
@@ -202,10 +168,6 @@ export class PdvContaComponent implements OnDestroy {
   readonly id = input.required<string>();
 
   protected readonly brl = brl;
-  protected readonly multiplicadores = [1, 2, 3, 4, 5];
-  protected readonly multiplicador = signal(1);
-  protected readonly busca = signal('');
-  protected readonly categoria = signal<string | null>(null);
 
   private readonly comandaRef = viewChild<ElementRef<HTMLElement>>('comanda');
 
@@ -215,14 +177,6 @@ export class PdvContaComponent implements OnDestroy {
     return c ? tituloConta(c) : '';
   });
   protected readonly podeFechar = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE', 'ROLE_CAIXA'));
-
-  protected readonly produtosFiltrados = computed(() => {
-    const t = normalizar(this.busca().trim());
-    const cat = this.categoria();
-    return this.store
-      .produtos()
-      .filter((p) => (!cat || p.categoria === cat) && (!t || normalizar(p.nome).includes(t)));
-  });
 
   constructor() {
     this.store.carregarProdutos();

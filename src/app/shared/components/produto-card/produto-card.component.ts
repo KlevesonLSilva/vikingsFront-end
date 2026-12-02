@@ -28,8 +28,13 @@ const POUCOS = 5;
       class="group relative flex h-full min-h-[96px] w-full flex-col justify-between overflow-hidden rounded-xl border border-surface-border bg-surface p-3 text-left transition-colors enabled:hover:border-brand-400 enabled:hover:bg-surface-raised enabled:active:scale-[0.98] disabled:cursor-not-allowed"
       (click)="selecionar.emit()"
     >
-      <span class="line-clamp-2 font-semibold leading-tight"
-        [class]="(esgotado() ? 'text-zinc-500' : 'text-zinc-50') + (esgotado() || poucos() ? ' pr-20' : '')">{{ nome() }}</span>
+      <span class="block" [class.pr-20]="esgotado() || poucos()">
+        <span class="line-clamp-2 font-semibold leading-tight" [class]="esgotado() ? 'text-zinc-500' : 'text-zinc-50'">{{ nome() }}</span>
+        <!-- categoria abaixo do nome (no canto, colidia com nomes longos) -->
+        @if (subtitulo()) {
+          <span class="mt-0.5 block truncate text-[10px] uppercase tracking-wide text-zinc-500">{{ subtitulo() }}</span>
+        }
+      </span>
       <span class="mt-2 flex items-end justify-between gap-2">
         <span class="text-lg font-bold" [class]="esgotado() ? 'text-zinc-500 line-through' : 'text-brand-300'">{{ precoTexto() }}</span>
         @if (!esgotado()) {
@@ -46,8 +51,6 @@ const POUCOS = 5;
         <span class="absolute right-2 top-2 flex items-center gap-0.5 rounded-full bg-brand-400/15 px-2 py-0.5 text-[11px] font-semibold text-brand-300">
           <mat-icon class="!h-3.5 !w-3.5 !text-[14px]">warning</mat-icon>Restam {{ disponivel() }}
         </span>
-      } @else if (subtitulo()) {
-        <span class="absolute right-2 top-2 text-[10px] uppercase tracking-wide text-zinc-500">{{ subtitulo() }}</span>
       }
     </button>
   `,

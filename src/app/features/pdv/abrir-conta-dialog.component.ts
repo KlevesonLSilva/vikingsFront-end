@@ -12,8 +12,6 @@ import { ButtonComponent } from '../../shared/components';
 import { formatarCpf, normalizar } from '../../shared/utils/format';
 import { PdvStore } from './pdv.store';
 
-const MESAS_RAPIDAS = Array.from({ length: 20 }, (_, i) => `Mesa ${String(i + 1).padStart(2, '0')}`);
-
 @Component({
   selector: 'app-abrir-conta-dialog',
   standalone: true,
@@ -35,20 +33,10 @@ const MESAS_RAPIDAS = Array.from({ length: 20 }, (_, i) => `Mesa ${String(i + 1)
       </div>
 
       @if (tipo() === 'TEMPORARIA') {
-        <p class="mb-2 text-sm text-zinc-400">Mesas livres</p>
-        <div class="mb-4 grid max-h-48 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
-          @for (m of mesasLivres(); track m) {
-            <button type="button"
-              class="rounded-lg border px-2 py-2 text-sm font-semibold transition-colors"
-              [class]="mesa() === m ? 'border-brand-400 bg-brand-400 text-zinc-950' : 'border-surface-border text-zinc-200 hover:border-brand-400'"
-              (click)="mesa.set(m)">
-              {{ m.replace('Mesa ', '') }}
-            </button>
-          }
-        </div>
         <mat-form-field appearance="outline" class="w-full">
           <mat-label>Identificação</mat-label>
-          <input matInput [ngModel]="mesa()" (ngModelChange)="mesa.set($event)" maxlength="40" placeholder="Ex.: Mesa 04, Balcão, Varanda 2" />
+          <input matInput cdkFocusInitial [ngModel]="mesa()" (ngModelChange)="mesa.set($event)" (keydown.enter)="confirmar()"
+            maxlength="40" placeholder="Ex.: Mesa 04, Balcão, Varanda 2" />
         </mat-form-field>
       } @else {
         <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
@@ -100,8 +88,6 @@ export class AbrirContaDialogComponent implements OnInit {
   protected readonly clienteId = signal<number | null>(null);
   protected readonly clientes = signal<Cliente[]>([]);
   protected readonly salvando = signal(false);
-
-  protected readonly mesasLivres = computed(() => MESAS_RAPIDAS.filter((m) => !this.store.mesasOcupadas().has(m.toLowerCase())));
 
   protected readonly clientesFiltrados = computed(() => {
     const t = normalizar(this.busca().trim());
