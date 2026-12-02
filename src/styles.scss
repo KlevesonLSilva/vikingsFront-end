@@ -1,0 +1,53 @@
+@use '@angular/material' as mat;
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+// Tema Material 3 escuro com AMARELO como cor primaria.
+$vikings-theme: mat.define-theme((
+  color: (
+    theme-type: dark,
+    primary: mat.$yellow-palette,
+    tertiary: mat.$orange-palette,
+  ),
+  typography: (
+    brand-family: 'Inter, sans-serif',
+    plain-family: 'Inter, sans-serif',
+  ),
+  density: (
+    scale: 0,
+  ),
+));
+
+@include mat.core();
+
+html {
+  color-scheme: dark;
+  @include mat.all-component-themes($vikings-theme);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  @apply bg-surface-base font-sans text-zinc-100 antialiased;
+}
+
+// Foco visivel e acessivel em todo o sistema
+:focus-visible {
+  @apply outline-none ring-2 ring-brand-400 ring-offset-2 ring-offset-surface-base;
+}
+
+// Material Symbols (icones)
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+// Dialogos com fundo coerente com o tema
+.mat-mdc-dialog-surface {
+  @apply bg-surface-raised;
+}
