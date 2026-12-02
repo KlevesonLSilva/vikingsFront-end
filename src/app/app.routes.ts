@@ -23,6 +23,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inicio/inicio.component').then((m) => m.InicioComponent),
       },
       {
+        path: 'pdv',
+        title: 'PDV · Vikings Bar',
+        loadComponent: () => import('./features/pdv/pdv-mesas.component').then((m) => m.PdvMesasComponent),
+      },
+      {
+        path: 'pdv/contas/:id',
+        title: 'Comanda · Vikings Bar',
+        loadComponent: () => import('./features/pdv/pdv-conta.component').then((m) => m.PdvContaComponent),
+      },
+      {
         path: 'clientes',
         title: 'Clientes · Vikings Bar',
         loadComponent: () => import('./features/clientes/clientes.component').then((m) => m.ClientesComponent),

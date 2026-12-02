@@ -8,7 +8,8 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { InsumoApi } from '../../core/http/cadastros-api.service';
-import { Insumo, UNIDADE_LABEL, UNIDADE_SIGLA, UnidadeMedida } from '../../core/models/cadastros.model';
+import { Insumo, InsumoRequest, UNIDADE_LABEL, UNIDADE_SIGLA, UnidadeMedida } from '../../core/models/cadastros.model';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ToastService } from '../../core/toast/toast.service';
 import {
   BadgeComponent,
@@ -64,16 +65,21 @@ import { AjusteEstoqueDialogComponent } from './ajuste-estoque-dialog.component'
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Unidade de medida</mat-label>
-            <mat-select formControlName="unidadeMedida">
+            <mat-select formControlName="unidadeMedida" placeholder="Selecione">
               @for (u of unidades; track u) {
                 <mat-option [value]="u">{{ unidadeLabel[u] }}</mat-option>
               }
             </mat-select>
+            @if (form.controls.unidadeMedida.hasError('required')) {
+              <mat-error>Escolha a unidade (ex.: lata/garrafa = Unidade)</mat-error>
+            } @else {
+              <mat-hint>Lata, garrafa, limão = Unidade · Destilados = ml</mat-hint>
+            }
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Estoque mínimo</mat-label>
             <input matInput type="number" min="0" step="any" formControlName="estoqueMinimo" />
-            <span matTextSuffix>{{ unidadeSigla[form.controls.unidadeMedida.value] }}</span>
+            <span matTextSuffix>{{ siglaForm() }}</span>
             <mat-hint>Gera alerta de estoque baixo</mat-hint>
           </mat-form-field>
           <div class="flex justify-end gap-2 sm:col-span-3">
@@ -141,6 +147,7 @@ export class InsumosComponent implements OnInit {
 
   protected readonly colunas = computed<DataTableColumn<Insumo>[]>(() => [
     { key: 'nome', header: 'Insumo' },
+    { key: 'unidadeMedida', header: 'Unidade', cell: (i) => UNIDADE_LABEL[i.unidadeMedida] },
     { key: 'quantidadeAtual', header: 'Estoque', template: this.estoqueTpl() },
     { key: 'estoqueMinimo', header: 'Mínimo', cell: (i) => qtd(i.estoqueMinimo, this.sigla(i)) },
     {
@@ -153,8 +160,15 @@ export class InsumosComponent implements OnInit {
 
   protected readonly form = this.fb.group({
     nome: ['', [Validators.required, Validators.maxLength(120)]],
-    unidadeMedida: ['ML' as UnidadeMedida, Validators.required],
+    // Sem valor padrao: o usuario precisa escolher a unidade explicitamente
+    unidadeMedida: this.fb.control<UnidadeMedida | null>(null, Validators.required),
     estoqueMinimo: this.fb.control<number | null>(0, Validators.min(0)),
+  });
+
+  private readonly unidadeSelecionada = toSignal(this.form.controls.unidadeMedida.valueChanges, { initialValue: null });
+  protected readonly siglaForm = computed(() => {
+    const u = this.unidadeSelecionada();
+    return u ? UNIDADE_SIGLA[u] : '';
   });
 
   ngOnInit(): void {
@@ -176,7 +190,7 @@ export class InsumosComponent implements OnInit {
 
   abrirForm(i?: Insumo): void {
     this.editando.set(i ?? null);
-    this.form.reset({ nome: i?.nome ?? '', unidadeMedida: i?.unidadeMedida ?? 'ML', estoqueMinimo: i?.estoqueMinimo ?? 0 });
+    this.form.reset({ nome: i?.nome ?? '', unidadeMedida: i?.unidadeMedida ?? null, estoqueMinimo: i?.estoqueMinimo ?? 0 });
     this.formAberto.set(true);
   }
 
@@ -187,13 +201,42 @@ export class InsumosComponent implements OnInit {
 
   salvar(): void {
     if (this.form.invalid) return;
-    this.salvando.set(true);
-    const req = this.form.getRawValue();
+    const v = this.form.getRawValue();
+    const req = { ...v, unidadeMedida: v.unidadeMedida! };
     const atual = this.editando();
+
+    // Troca de unidade = correcao de cadastro: os numeros ja registrados passam a valer na nova unidade
+    const trocouUnidade = atual && atual.unidadeMedida !== req.unidadeMedida;
+    const temHistorico = atual && (atual.quantidadeAtual > 0 || atual.custoUnitarioAtual !== null || atual.produtosQueUsam.length > 0);
+    if (trocouUnidade && temHistorico) {
+      const de = UNIDADE_SIGLA[atual.unidadeMedida];
+      const para = UNIDADE_SIGLA[req.unidadeMedida];
+      const produtos = atual.produtosQueUsam.length ? ` Revise a ficha técnica de: ${atual.produtosQueUsam.join(', ')}.` : '';
+      this.confirm
+        .ask({
+          titulo: `Trocar unidade de ${de} para ${para}?`,
+          mensagem:
+            `Use isto para corrigir um cadastro errado. Os números já registrados passam a ser lidos em ${para}: ` +
+            `estoque ${qtd(atual.quantidadeAtual, de)} → ${qtd(atual.quantidadeAtual, para)}, ` +
+            `assim como os lotes de compra e as quantidades nas fichas técnicas.${produtos}`,
+          textoConfirmar: 'Trocar unidade',
+          perigo: true,
+        })
+        .subscribe((ok) => ok && this.enviar(atual, req, true));
+      return;
+    }
+    this.enviar(atual, req, false);
+  }
+
+  private enviar(atual: Insumo | null, req: InsumoRequest, trocouUnidade: boolean): void {
+    this.salvando.set(true);
     (atual ? this.api.atualizar(atual.id, req) : this.api.criar(req)).subscribe({
       next: (salvo) => {
         this.substituir(salvo, !atual);
         this.toast.success(`Insumo ${salvo.nome} ${atual ? 'atualizado' : 'cadastrado'}.`);
+        if (trocouUnidade && salvo.produtosQueUsam.length) {
+          this.toast.info(`Confira as quantidades na ficha técnica de: ${salvo.produtosQueUsam.join(', ')}.`, 'Unidade alterada');
+        }
         this.salvando.set(false);
         this.fecharForm();
       },

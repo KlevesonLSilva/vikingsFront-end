@@ -17,7 +17,7 @@ const ESTILO: Record<ToastTipo, { icone: string; classes: string }> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
-      class="pointer-events-none fixed inset-x-4 top-4 z-[1100] flex flex-col items-end gap-2 sm:left-auto sm:w-96"
+      class="pointer-events-none fixed inset-x-4 top-4 z-[1100] flex flex-col items-end gap-2 sm:left-auto sm:w-96 lg:bottom-4 lg:top-auto"
       aria-live="polite"
       aria-atomic="false"
     >

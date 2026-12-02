@@ -32,6 +32,8 @@ export interface Insumo {
   estoqueMinimo: number;
   abaixoDoMinimo: boolean;
   custoUnitarioAtual: number | null;
+  /** Produtos cuja ficha técnica usa este insumo. */
+  produtosQueUsam: string[];
 }
 
 export interface InsumoRequest {

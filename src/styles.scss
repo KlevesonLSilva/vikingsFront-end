@@ -47,6 +47,12 @@ body {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
+// Conflito Tailwind (preflight: border-style solid em *) x Material: remove a linha
+// vertical que aparece dentro dos campos "outline" (notch do label).
+.mdc-notched-outline__notch {
+  border-right-style: none !important;
+}
+
 // Dialogos com fundo coerente com o tema
 .mat-mdc-dialog-surface {
   @apply bg-surface-raised;

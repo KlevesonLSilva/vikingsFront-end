@@ -25,6 +25,7 @@ const GESTORES: Perfil[] = ['ROLE_ADMIN', 'ROLE_GERENTE'];
 /** Itens do menu. As fases seguintes adicionam PDV, Contas, Relatorios... */
 const NAV: NavItem[] = [
   { label: 'Início', icon: 'home', link: '/inicio' },
+  { label: 'PDV', icon: 'point_of_sale', link: '/pdv' },
   { label: 'Clientes', icon: 'badge', link: '/clientes' },
   { label: 'Produtos', icon: 'local_bar', link: '/produtos', perfis: GESTORES },
   { label: 'Insumos', icon: 'inventory_2', link: '/insumos', perfis: GESTORES },
