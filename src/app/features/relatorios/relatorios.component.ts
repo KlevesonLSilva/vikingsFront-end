@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { forkJoin } from 'rxjs';
@@ -11,10 +10,10 @@ import { Dre, Perda, PontoDiario, ProdutoVendido } from '../../core/models/relat
 import {
   BarItem,
   BarListComponent,
-  ButtonComponent,
   CardComponent,
   DataTableColumn,
   DataTableComponent,
+  FiltroPeriodoComponent,
   LineSeries,
   LineChartComponent,
   PageHeaderComponent,
@@ -23,8 +22,7 @@ import {
   StatCardComponent,
 } from '../../shared/components';
 import { brl, brlEixo, pct, qtd, variacao } from '../../shared/utils/format';
-
-type Preset = 'hoje' | '7d' | '30d' | 'mes' | 'mes-anterior' | 'custom';
+import { PeriodoFiltro, calcularPeriodo, deIso, rotuloPeriodo, somarDias } from '../../shared/utils/periodo';
 
 const COR_METODO: Record<MetodoPagamento, string> = {
   PIX: 'var(--viz-series-1)',
@@ -32,32 +30,21 @@ const COR_METODO: Record<MetodoPagamento, string> = {
   DINHEIRO: 'var(--viz-series-3)',
 };
 
-/** AAAA-MM-DD no fuso local. */
-function iso(d: Date): string {
-  const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-  return z.toISOString().slice(0, 10);
-}
-function deIso(s: string): Date {
-  const [a, m, d] = s.split('-').map(Number);
-  return new Date(a, m - 1, d);
-}
-function somarDias(s: string, n: number): string {
-  const d = deIso(s);
-  d.setDate(d.getDate() + n);
-  return iso(d);
+/** Relatorios sempre usam datas definidas (sem o atalho "Tudo"). */
+function paraPeriodo(p: PeriodoFiltro): Periodo {
+  return { de: p.de!, ate: p.ate! };
 }
 
 @Component({
   selector: 'app-relatorios',
   standalone: true,
   imports: [
-    FormsModule,
     MatIconModule,
     MatProgressBarModule,
     BarListComponent,
-    ButtonComponent,
     CardComponent,
     DataTableComponent,
+    FiltroPeriodoComponent,
     LineChartComponent,
     PageHeaderComponent,
     SegmentedBarComponent,
@@ -68,26 +55,7 @@ function somarDias(s: string, n: number): string {
     <app-page-header title="Relatórios" subtitle="DRE e indicadores gerenciais" icon="insights" />
 
     <!-- Filtros: uma linha, acima de tudo que escopam -->
-    <div class="mb-6 flex flex-wrap items-center gap-2" role="group" aria-label="Período">
-      @for (p of presets; track p.id) {
-        <button type="button" class="flex items-center gap-1 rounded-full border px-4 py-1.5 text-sm transition-colors"
-          [class]="preset() === p.id ? 'border-brand-400 bg-brand-400/15 font-semibold text-brand-300' : 'border-surface-border text-zinc-300 hover:bg-white/5'"
-          [attr.aria-pressed]="preset() === p.id" (click)="aplicarPreset(p.id)">
-          @if (preset() === p.id) { <mat-icon class="!h-4 !w-4 !text-[16px]">check</mat-icon> }
-          {{ p.label }}
-        </button>
-      }
-      <span class="mx-1 hidden h-6 w-px bg-surface-border sm:block" aria-hidden="true"></span>
-      <label class="flex items-center gap-2 text-sm text-zinc-400">
-        De <input type="date" class="rounded-lg border border-surface-border bg-surface px-2 py-1.5 text-zinc-100 focus:border-brand-400 focus:outline-none"
-          [ngModel]="deCustom()" (ngModelChange)="deCustom.set($event)" [max]="ateCustom()" />
-      </label>
-      <label class="flex items-center gap-2 text-sm text-zinc-400">
-        até <input type="date" class="rounded-lg border border-surface-border bg-surface px-2 py-1.5 text-zinc-100 focus:border-brand-400 focus:outline-none"
-          [ngModel]="ateCustom()" (ngModelChange)="ateCustom.set($event)" [min]="deCustom()" [max]="hoje" />
-      </label>
-      <app-button variant="secondary" size="sm" icon="filter_alt" [disabled]="!customValido()" (click)="aplicarCustom()">Aplicar</app-button>
-    </div>
+    <app-filtro-periodo class="mb-6" inicial="mes" (mudou)="mudarPeriodo($event)" />
 
     @if (carregando() && !dre()) {
       <mat-progress-bar mode="indeterminate" />
@@ -226,20 +194,7 @@ export class RelatoriosComponent implements OnInit {
   protected readonly brlEixo = brlEixo;
   protected readonly pct = pct;
   protected readonly qtd = qtd;
-  protected readonly hoje = iso(new Date());
-
-  protected readonly presets: { id: Preset; label: string }[] = [
-    { id: 'hoje', label: 'Hoje' },
-    { id: '7d', label: '7 dias' },
-    { id: '30d', label: '30 dias' },
-    { id: 'mes', label: 'Este mês' },
-    { id: 'mes-anterior', label: 'Mês passado' },
-  ];
-
-  protected readonly preset = signal<Preset>('mes');
-  protected readonly periodo = signal<Periodo>(this.calcular('mes'));
-  protected readonly deCustom = signal(this.periodo().de);
-  protected readonly ateCustom = signal(this.periodo().ate);
+  protected readonly periodo = signal<Periodo>(paraPeriodo(calcularPeriodo('mes')));
   protected readonly carregando = signal(false);
   protected readonly verTabela = signal(false);
 
@@ -249,8 +204,6 @@ export class RelatoriosComponent implements OnInit {
   protected readonly produtos = signal<ProdutoVendido[]>([]);
   protected readonly perdas = signal<Perda[]>([]);
 
-  protected readonly customValido = computed(() => !!this.deCustom() && !!this.ateCustom() && this.deCustom() <= this.ateCustom());
-
   private readonly anterior = computed<Periodo>(() => {
     const { de, ate } = this.periodo();
     const dias = Math.round((deIso(ate).getTime() - deIso(de).getTime()) / 86400000) + 1;
@@ -258,8 +211,8 @@ export class RelatoriosComponent implements OnInit {
     return { de: somarDias(fimAnt, -(dias - 1)), ate: fimAnt };
   });
 
-  protected readonly rotuloPeriodo = computed(() => this.rotulo(this.periodo()));
-  protected readonly rotuloAnterior = computed(() => this.rotulo(this.anterior()));
+  protected readonly rotuloPeriodo = computed(() => rotuloPeriodo(this.periodo()));
+  protected readonly rotuloAnterior = computed(() => rotuloPeriodo(this.anterior()));
 
   // ---- grafico
   protected readonly eixoX = computed(() => this.serie().map((p) => this.dataCurta(p.data)));
@@ -327,18 +280,8 @@ export class RelatoriosComponent implements OnInit {
     this.carregar();
   }
 
-  aplicarPreset(p: Preset): void {
-    this.preset.set(p);
-    this.periodo.set(this.calcular(p));
-    this.deCustom.set(this.periodo().de);
-    this.ateCustom.set(this.periodo().ate);
-    this.carregar();
-  }
-
-  aplicarCustom(): void {
-    if (!this.customValido()) return;
-    this.preset.set('custom');
-    this.periodo.set({ de: this.deCustom(), ate: this.ateCustom() });
+  mudarPeriodo(p: PeriodoFiltro): void {
+    this.periodo.set(paraPeriodo(p));
     this.carregar();
   }
 
@@ -378,30 +321,5 @@ export class RelatoriosComponent implements OnInit {
       },
       error: () => this.carregando.set(false),
     });
-  }
-
-  private calcular(p: Preset): Periodo {
-    const hoje = new Date();
-    const h = iso(hoje);
-    switch (p) {
-      case 'hoje':
-        return { de: h, ate: h };
-      case '7d':
-        return { de: somarDias(h, -6), ate: h };
-      case '30d':
-        return { de: somarDias(h, -29), ate: h };
-      case 'mes-anterior': {
-        const ini = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-        const fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0);
-        return { de: iso(ini), ate: iso(fim) };
-      }
-      default:
-        return { de: iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), ate: h };
-    }
-  }
-
-  private rotulo(p: Periodo): string {
-    const f = (s: string) => deIso(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    return p.de === p.ate ? f(p.de) : `${f(p.de)} a ${f(p.ate)}`;
   }
 }

@@ -45,6 +45,10 @@ Clientes REST de cadastro estendem `core/http/crud-api.ts`.
 - `features/pdv/catalogo-produtos.component.ts` é o catálogo de toque (busca, categorias, quantidade por toque) usado
   pela comanda e pela **venda direta** (`/pdv/venda-direta`). Na venda direta o carrinho fica só na tela; o backend
   recebe tudo numa única chamada (`ContaApi.vendaDireta`), e a entrada `reservado` desconta o carrinho do "Restam N".
+- O histórico de Compras pede ao backend só o período escolhido (`/api/lotes-compra?de=&ate=`) e monta as opções de
+  "Filtrar por item" a partir das próprias compras — um item que virou DOSE (ou foi excluído) continua filtrável.
+- Filtros de período usam `shared/components/filtro-periodo` + `shared/utils/periodo.ts` (atalhos, De/Até, "Tudo"
+  opcional via `[comTudo]`); Relatórios e Compras compartilham esse componente.
 - Campos de custo chegam `null` para perfis não gestores; a UI esconde colunas de custo com `auth.temPerfil(...)`.
 
 ### Estilo e gráficos

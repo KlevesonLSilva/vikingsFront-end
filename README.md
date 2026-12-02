@@ -20,7 +20,7 @@ src/app/
     models/
   shared/
     components/  button, card, stat-card, page-header, data-table, confirm-dialog, badge,
-                 search-input, quantity-stepper, produto-card, mesa-card,
+                 search-input, quantity-stepper, produto-card, mesa-card, filtro-periodo,
                  charts/ (line-chart, bar-list, segmented-bar)
     utils/       formatação (R$, %, CPF, eixos), validadores
   features/
@@ -30,6 +30,7 @@ src/app/
     estoque/     cadastro ÚNICO de itens à venda: por unidade (controla estoque) ou por dose
                  (venda livre). Todos consultam; ADMIN/GERENTE cadastram/editam/ajustam
     compras/     entrada de estoque; item digitado que não existe é cadastrado automaticamente
+                 histórico filtrável por período e por item
                  (/produtos, /insumos e /lotes-compra redirecionam para Estoque/Compras)
     relatorios/  DRE e dashboards                                        (Fase 5)
 ```
