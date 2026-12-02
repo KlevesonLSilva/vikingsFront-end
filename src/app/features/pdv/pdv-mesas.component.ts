@@ -80,10 +80,9 @@ export class PdvMesasComponent implements OnInit {
 
   protected readonly lista = computed<Conta[]>(() => (this.aba() === 'ABERTAS' ? this.store.abertas() : this.store.fechadas()));
 
+  /** Quanto ainda falta receber (saldo = total - pago; contas de membro reabertas podem ter pagamento parcial). */
   protected readonly totalEmAberto = computed(() =>
-    brl(
-      this.store.abertas().reduce((s, c) => s + c.totalVenda, 0) + this.store.fechadas().reduce((s, c) => s + c.saldoRestante, 0),
-    ),
+    brl([...this.store.abertas(), ...this.store.fechadas()].reduce((s, c) => s + c.saldoRestante, 0)),
   );
 
   ngOnInit(): void {

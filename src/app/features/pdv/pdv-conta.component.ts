@@ -131,10 +131,20 @@ import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.c
               @if (c.totalCusto !== null && c.totalVenda > 0) {
                 <p class="mb-1 flex justify-between text-xs text-zinc-500"><span>Custo</span><span>{{ brl(c.totalCusto) }}</span></p>
               }
-              <p class="flex items-end justify-between">
-                <span class="text-zinc-400">Total</span>
-                <span class="text-3xl font-bold text-brand-300">{{ brl(c.totalVenda) }}</span>
-              </p>
+              @if (c.totalPago > 0 && c.status === 'ABERTA') {
+                <!-- conta de membro reaberta com pagamento parcial -->
+                <p class="flex justify-between text-sm text-zinc-400"><span>Total consumido</span><span class="tabular-nums">{{ brl(c.totalVenda) }}</span></p>
+                <p class="mb-1 flex justify-between text-sm text-emerald-300"><span>Já pago</span><span class="tabular-nums">−{{ brl(c.totalPago) }}</span></p>
+                <p class="flex items-end justify-between">
+                  <span class="text-zinc-400">Restante</span>
+                  <span class="text-3xl font-bold text-brand-300">{{ brl(c.saldoRestante) }}</span>
+                </p>
+              } @else {
+                <p class="flex items-end justify-between">
+                  <span class="text-zinc-400">Total</span>
+                  <span class="text-3xl font-bold text-brand-300">{{ brl(c.totalVenda) }}</span>
+                </p>
+              }
               @if (c.status === 'ABERTA' && !podeFechar()) {
                 <p class="mt-2 text-xs text-zinc-500">Para fechar a conta, chame o caixa.</p>
               }
@@ -221,7 +231,10 @@ export class PdvContaComponent implements OnDestroy {
     this.confirm
       .ask({
         titulo: 'Fechar conta',
-        mensagem: `Fechar ${tituloConta(c)} com total de ${brl(c.totalVenda)}? Não será possível adicionar itens depois (a menos que seja reaberta).`,
+        mensagem:
+          c.totalPago > 0
+            ? `Fechar ${tituloConta(c)}? Total ${brl(c.totalVenda)}, já pago ${brl(c.totalPago)}: restam ${brl(c.saldoRestante)} a receber.`
+            : `Fechar ${tituloConta(c)} com total de ${brl(c.totalVenda)}? Não será possível adicionar itens depois (a menos que seja reaberta).`,
         textoConfirmar: 'Fechar conta',
       })
       .subscribe((ok) => {

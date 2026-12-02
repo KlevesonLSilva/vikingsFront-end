@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,6 +13,18 @@ import { brl } from '../../shared/utils/format';
 import { PdvStore } from './pdv.store';
 
 const arred = (v: number) => Math.round(v * 100) / 100;
+
+/** Como o valor deste pagamento e definido. */
+type ModoValor = 'restante' | 'dividir' | 'valor';
+
+/** "7,50" | "7.50" | "1.234,56" | "R$ 10" -> numero com 2 casas; invalido/negativo -> null. */
+function paraNumero(texto: string | null | undefined): number | null {
+  let t = (texto ?? '').replace(/[R$\s]/g, '');
+  if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? arred(n) : null;
+}
 
 /** Recebimento de uma conta FECHADA: pagamentos parciais, divisao e troco. */
 @Component({
@@ -62,20 +74,43 @@ const arred = (v: number) => Math.round(v * 100) / 100;
           }
         </div>
 
-        <div class="mb-3 flex items-center justify-between gap-3">
-          <span class="text-sm text-zinc-300">Dividir entre</span>
-          <app-quantity-stepper [value]="pessoas()" (valueChange)="dividir($event)" [min]="1" [max]="30" label="Pessoas" />
+        <p class="mb-2 text-sm text-zinc-300">Valor a receber</p>
+        <div class="mb-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Valor a receber">
+          @for (m of modos; track m.id) {
+            <button type="button" role="radio" [attr.aria-checked]="modo() === m.id"
+              class="flex h-12 items-center justify-center gap-1.5 rounded-lg border px-2 text-sm font-medium transition-colors"
+              [class]="modo() === m.id ? 'border-brand-400 bg-brand-400/15 text-brand-300' : 'border-surface-border text-zinc-200 hover:border-brand-400'"
+              (click)="escolherModo(m.id)">
+              <mat-icon class="!h-5 !w-5 !text-[20px]">{{ m.icone }}</mat-icon>{{ m.label }}
+            </button>
+          }
         </div>
 
-        <mat-form-field appearance="outline" class="w-full">
-          <mat-label>Valor deste pagamento</mat-label>
-          <span matTextPrefix>R$&nbsp;</span>
-          <input matInput type="number" min="0.01" step="0.01" [max]="conta().saldoRestante"
-            [ngModel]="valor() ?? valorEfetivo().toFixed(2)" (ngModelChange)="valor.set($event)" />
-          @if (excede()) {
-            <mat-hint class="!text-red-300">Maior que o restante</mat-hint>
+        @switch (modo()) {
+          @case ('dividir') {
+            <div class="mb-3 flex items-center justify-between gap-3 rounded-lg bg-surface-base px-3 py-2">
+              <span class="text-sm text-zinc-300">Dividir igualmente entre</span>
+              <app-quantity-stepper [value]="pessoas()" (valueChange)="pessoas.set($event)" [min]="2" [max]="30" label="Pessoas" />
+            </div>
+            <p class="mb-3 text-sm text-zinc-400">{{ pessoas() }} pessoas · <strong class="text-zinc-100">{{ brl(valorEfetivo()) }}</strong> por pessoa</p>
           }
-        </mat-form-field>
+          @case ('valor') {
+            <mat-form-field appearance="outline" class="w-full">
+              <mat-label>Valor pago pelo cliente</mat-label>
+              <span matTextPrefix>R$&nbsp;</span>
+              <input #campoValor matInput type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"
+                [ngModel]="valorTexto()" (ngModelChange)="valorTexto.set($event)" (keydown.enter)="pagar()" />
+              @if (excede()) {
+                <mat-hint class="!text-red-300">Maior que o restante ({{ brl(conta().saldoRestante) }})</mat-hint>
+              } @else {
+                <mat-hint>Até {{ brl(conta().saldoRestante) }} (restante)</mat-hint>
+              }
+            </mat-form-field>
+          }
+          @default {
+            <p class="mb-3 text-sm text-zinc-400">Recebe todo o restante: <strong class="text-zinc-100">{{ brl(conta().saldoRestante) }}</strong></p>
+          }
+        }
 
         @if (metodo() === 'DINHEIRO') {
           <mat-form-field appearance="outline" class="w-full">
@@ -101,8 +136,13 @@ const arred = (v: number) => Math.round(v * 100) / 100;
           Registrar {{ brl(valorEfetivo()) }}
         </app-button>
 
+        <!-- Conta avulsa reabre só sem pagamentos; conta de membro pode reabrir com pagamento parcial -->
         @if (!conta().pagamentos.length) {
           <app-button class="mt-2" variant="ghost" icon="lock_open" [fullWidth]="true" (click)="reabrir.emit()">Reabrir conta para consumo</app-button>
+        } @else if (conta().tipo === 'MEMBRO') {
+          <app-button class="mt-2" variant="secondary" icon="lock_open" [fullWidth]="true" (click)="reabrir.emit()">
+            Reabrir conta · restante de {{ brl(conta().saldoRestante) }} fica em aberto
+          </app-button>
         }
       } @else if (conta().status === 'PAGA') {
         <div class="flex flex-col items-center gap-2 rounded-lg bg-emerald-500/10 p-6 text-center text-emerald-300">
@@ -130,18 +170,32 @@ export class PagamentoPanelComponent {
   protected readonly notas = [20, 50, 100, 200];
   protected readonly gestor = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE'));
 
+  protected readonly modos: { id: ModoValor; label: string; icone: string }[] = [
+    { id: 'restante', label: 'Restante', icone: 'done_all' },
+    { id: 'dividir', label: 'Dividir igualmente', icone: 'groups' },
+    { id: 'valor', label: 'Outro valor', icone: 'edit' },
+  ];
+
   protected readonly metodo = signal<MetodoPagamento>('PIX');
-  /** null = usa o restante (ou a divisao) como padrao. */
-  protected readonly valor = signal<number | null>(null);
+  protected readonly modo = signal<ModoValor>('restante');
+  /** Texto digitado em "Outro valor" (aceita virgula: 7,50). */
+  protected readonly valorTexto = signal('');
   protected readonly recebido = signal<number | null>(null);
-  protected readonly pessoas = signal(1);
+  protected readonly pessoas = signal(2);
   protected readonly salvando = signal(false);
 
+  private readonly campoValor = viewChild<ElementRef<HTMLInputElement>>('campoValor');
+
   protected readonly valorEfetivo = computed(() => {
-    const v = this.valor();
-    if (v !== null && v !== undefined && !Number.isNaN(v)) return arred(v);
     const restante = this.conta().saldoRestante;
-    return this.pessoas() > 1 ? Math.min(restante, arred(Math.ceil((restante / this.pessoas()) * 100) / 100)) : restante;
+    switch (this.modo()) {
+      case 'dividir':
+        return Math.min(restante, arred(Math.ceil((restante / this.pessoas()) * 100) / 100));
+      case 'valor':
+        return paraNumero(this.valorTexto()) ?? 0;
+      default:
+        return restante;
+    }
   });
 
   protected readonly excede = computed(() => this.valorEfetivo() > this.conta().saldoRestante + 0.0001);
@@ -157,9 +211,12 @@ export class PagamentoPanelComponent {
       (this.metodo() !== 'DINHEIRO' || this.troco() === null || this.troco()! >= 0),
   );
 
-  dividir(n: number): void {
-    this.pessoas.set(n);
-    this.valor.set(null);
+  escolherModo(m: ModoValor): void {
+    this.modo.set(m);
+    if (m === 'valor') {
+      this.valorTexto.set('');
+      setTimeout(() => this.campoValor()?.nativeElement.focus());
+    }
   }
 
   pagar(): void {
@@ -170,9 +227,15 @@ export class PagamentoPanelComponent {
     this.store.pagar(valor, this.metodo()).subscribe({
       next: (c) => {
         this.salvando.set(false);
-        this.valor.set(null);
+        this.valorTexto.set('');
         this.recebido.set(null);
-        if (this.pessoas() > 1) this.pessoas.update((p) => Math.max(1, p - 1));
+        // divisao: o proximo pagamento divide o novo restante entre quem ainda falta pagar
+        if (this.modo() === 'dividir') {
+          if (this.pessoas() > 2) this.pessoas.update((p) => p - 1);
+          else this.modo.set('restante');
+        }
+        // outro valor: campo limpo e com foco para o pagamento da proxima pessoa
+        if (this.modo() === 'valor' && c.status !== 'PAGA') setTimeout(() => this.campoValor()?.nativeElement.focus());
         const msgTroco = troco ? ` Troco: ${brl(troco)}.` : '';
         if (c.status === 'PAGA') {
           this.toast.success(`Conta quitada!${msgTroco}`);

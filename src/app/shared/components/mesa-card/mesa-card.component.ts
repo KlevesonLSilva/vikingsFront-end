@@ -33,6 +33,9 @@ import { brl } from '../../utils/format';
       <div class="flex items-end justify-between">
         <div class="text-sm text-zinc-400">
           <p>{{ conta().quantidadeItens }} item(ns)</p>
+          @if (conta().status === 'ABERTA' && conta().totalPago > 0) {
+            <p class="text-emerald-300">Pago {{ pago() }} · restante</p>
+          }
           <p class="flex items-center gap-1"><mat-icon class="!h-4 !w-4 !text-[16px]">schedule</mat-icon>{{ tempo() }}</p>
         </div>
         <p class="text-2xl font-bold text-zinc-50">{{ total() }}</p>
@@ -47,14 +50,17 @@ export class MesaCardComponent {
   readonly abrir = output<void>();
 
   protected readonly titulo = computed(() => tituloConta(this.conta()));
+  /** Mostra o que falta receber quando ja houve pagamento (fechada ou membro reaberta com pagamento parcial). */
   protected readonly total = computed(() =>
-    brl(this.conta().status === 'FECHADA' ? this.conta().saldoRestante : this.conta().totalVenda),
+    brl(this.conta().status === 'FECHADA' || this.conta().totalPago > 0 ? this.conta().saldoRestante : this.conta().totalVenda),
   );
 
   protected readonly tempo = computed(() => {
     const min = Math.max(0, Math.floor((this.agora() - new Date(this.conta().dataAbertura).getTime()) / 60000));
     return min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
   });
+
+  protected readonly pago = computed(() => brl(this.conta().totalPago));
 
   protected readonly statusTexto = computed(() =>
     this.conta().status === 'FECHADA' ? 'Aguardando pagamento' : this.conta().quantidadeItens ? 'Em consumo' : 'Livre',
