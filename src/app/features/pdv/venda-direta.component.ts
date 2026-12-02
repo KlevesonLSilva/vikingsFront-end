@@ -1,16 +1,19 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 
 import { EstoqueAlertaService } from '../../core/estoque/estoque-alerta.service';
+import { ClienteApi } from '../../core/http/cadastros-api.service';
 import { ContaApi } from '../../core/http/conta-api.service';
-import { Produto, UNIDADE_SIGLA, UnidadeMedida } from '../../core/models/cadastros.model';
+import { Cliente, Produto, UNIDADE_SIGLA, UnidadeMedida } from '../../core/models/cadastros.model';
 import { METODO_ICONE, METODO_LABEL, MetodoPagamento } from '../../core/models/conta.model';
 import { ToastService } from '../../core/toast/toast.service';
 import { ButtonComponent } from '../../shared/components';
+import { MoedaInputDirective } from '../../shared/directives';
 import { brl, qtd } from '../../shared/utils/format';
 import { CatalogoProdutosComponent, SelecaoProduto } from './catalogo-produtos.component';
 import { PdvStore } from './pdv.store';
@@ -30,7 +33,17 @@ const arred = (v: number) => Math.round(v * 100) / 100;
 @Component({
   selector: 'app-venda-direta',
   standalone: true,
-  imports: [FormsModule, RouterLink, MatFormFieldModule, MatIconModule, MatInputModule, ButtonComponent, CatalogoProdutosComponent],
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatSelectModule,
+    ButtonComponent,
+    CatalogoProdutosComponent,
+    MoedaInputDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-4 flex items-center gap-3">
@@ -86,7 +99,7 @@ const arred = (v: number) => Math.round(v * 100) / 100;
               <span class="text-3xl font-bold text-brand-300">{{ brl(total()) }}</span>
             </p>
 
-            <div class="mb-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Forma de pagamento">
+            <div class="mb-3 grid grid-cols-4 gap-2" role="radiogroup" aria-label="Forma de pagamento">
               @for (m of metodos; track m) {
                 <button type="button" role="radio" [attr.aria-checked]="metodo() === m"
                   class="flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg border text-sm font-medium transition-colors"
@@ -97,11 +110,33 @@ const arred = (v: number) => Math.round(v * 100) / 100;
               }
             </div>
 
-            @if (metodo() === 'DINHEIRO') {
+            @if (metodo() === 'SALDO') {
               <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+                <mat-label>Cliente membro</mat-label>
+                <mat-select [value]="clienteId()" (valueChange)="clienteId.set($event)">
+                  @for (c of clientesComSaldo(); track c.id) {
+                    <mat-option [value]="c.id" [disabled]="c.saldoConta < total()">
+                      {{ c.nome }} · {{ brl(c.saldoConta) }}{{ c.saldoConta < total() ? ' (insuficiente)' : '' }}
+                    </mat-option>
+                  } @empty {
+                    <mat-option [disabled]="true">Nenhum membro com saldo</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              @if (clienteEscolhido(); as c) {
+                <p class="mb-3 mt-2 text-sm text-zinc-400">
+                  Saldo de {{ c.nome }} depois da venda: <strong class="text-emerald-300">{{ brl(c.saldoConta - total()) }}</strong>
+                </p>
+              } @else {
+                <p class="mb-3 mt-2 text-sm text-zinc-500">Escolha o membro que vai pagar com o crédito.</p>
+              }
+            }
+
+            @if (metodo() === 'DINHEIRO') {
+              <mat-form-field appearance="outline" floatLabel="always" class="w-full" subscriptSizing="dynamic">
                 <mat-label>Valor recebido</mat-label>
                 <span matTextPrefix>R$&nbsp;</span>
-                <input matInput type="number" min="0" step="0.01" [ngModel]="recebido()" (ngModelChange)="recebido.set($event)" />
+                <input matInput appMoeda placeholder="0,00" [ngModel]="recebido()" (ngModelChange)="recebido.set($event)" />
               </mat-form-field>
               <div class="my-2 flex flex-wrap gap-2">
                 @for (n of notas; track n) {
@@ -129,11 +164,12 @@ const arred = (v: number) => Math.round(v * 100) / 100;
 export class VendaDiretaComponent implements OnInit {
   protected readonly store = inject(PdvStore);
   private readonly api = inject(ContaApi);
+  private readonly clienteApi = inject(ClienteApi);
   private readonly estoque = inject(EstoqueAlertaService);
   private readonly toast = inject(ToastService);
 
   protected readonly brl = brl;
-  protected readonly metodos: MetodoPagamento[] = ['PIX', 'CARTAO', 'DINHEIRO'];
+  protected readonly metodos: MetodoPagamento[] = ['PIX', 'CARTAO', 'DINHEIRO', 'SALDO'];
   protected readonly label = METODO_LABEL;
   protected readonly icone = METODO_ICONE;
   protected readonly notas = [10, 20, 50, 100];
@@ -142,6 +178,11 @@ export class VendaDiretaComponent implements OnInit {
   protected readonly metodo = signal<MetodoPagamento>('PIX');
   protected readonly recebido = signal<number | null>(null);
   protected readonly salvando = signal(false);
+  /** Membros (para pagar com saldo); carregados quando "Saldo" é escolhido. */
+  private readonly clientes = signal<Cliente[] | null>(null);
+  protected readonly clienteId = signal<number | null>(null);
+  protected readonly clientesComSaldo = computed(() => (this.clientes() ?? []).filter((c) => c.saldoConta > 0));
+  protected readonly clienteEscolhido = computed(() => this.clientesComSaldo().find((c) => c.id === this.clienteId()) ?? null);
 
   protected readonly reservado = computed(() => new Map(this.carrinho().map((l) => [l.produto.id, l.quantidade])));
   protected readonly itens = computed(() => this.carrinho().reduce((s, l) => s + l.quantidade, 0));
@@ -154,11 +195,24 @@ export class VendaDiretaComponent implements OnInit {
     () =>
       this.carrinho().length > 0 &&
       !this.salvando() &&
-      (this.metodo() !== 'DINHEIRO' || this.troco() === null || this.troco()! >= 0),
+      (this.metodo() !== 'DINHEIRO' || this.troco() === null || this.troco()! >= 0) &&
+      (this.metodo() !== 'SALDO' || (this.clienteEscolhido()?.saldoConta ?? 0) >= this.total()),
   );
+
+  constructor() {
+    // carrega os membros so quando o pagamento com saldo e escolhido
+    effect(() => {
+      if (this.metodo() === 'SALDO' && this.clientes() === null) untracked(() => this.carregarClientes());
+    });
+  }
 
   ngOnInit(): void {
     this.store.carregarProdutos();
+  }
+
+  private carregarClientes(): void {
+    this.clientes.set([]);
+    this.clienteApi.listar().subscribe({ next: (l) => this.clientes.set(l), error: () => this.clientes.set(null) });
   }
 
   adicionar({ produto, quantidade }: SelecaoProduto): void {
@@ -188,17 +242,27 @@ export class VendaDiretaComponent implements OnInit {
     const total = this.total();
     const metodo = this.metodo();
     const troco = metodo === 'DINHEIRO' ? this.troco() : null;
+    const cliente = metodo === 'SALDO' ? this.clienteEscolhido() : null;
     this.salvando.set(true);
     this.api
       .vendaDireta({
         itens: this.carrinho().map((l) => ({ produtoId: l.produto.id, quantidade: l.quantidade })),
         pagamentos: total > 0 ? [{ valorPago: total, metodo }] : [],
+        clienteId: cliente?.id ?? null,
       })
       .subscribe({
         next: (op) => {
-          this.toast.success(
-            `Venda concluída: ${brl(op.conta.totalVenda)} no ${METODO_LABEL[metodo]}.${troco ? ` Troco: ${brl(troco)}.` : ''}`,
-          );
+          const extra = troco
+            ? ` Troco: ${brl(troco)}.`
+            : cliente
+              ? ` Saldo de ${cliente.nome}: ${brl(op.conta.clienteSaldo)}.`
+              : '';
+          this.toast.success(`Venda concluída: ${brl(op.conta.totalVenda)} no ${METODO_LABEL[metodo]}.${extra}`);
+          if (cliente) {
+            const saldo = op.conta.clienteSaldo ?? 0;
+            this.clientes.update((l) => l?.map((c) => (c.id === cliente.id ? { ...c, saldoConta: saldo } : c)) ?? null);
+            this.clienteId.set(null);
+          }
           for (const a of op.alertasEstoque) {
             const sigla = UNIDADE_SIGLA[a.unidadeMedida as UnidadeMedida] ?? a.unidadeMedida.toLowerCase();
             this.toast.warning(`${a.insumoNome}: restam ${qtd(a.quantidadeAtual, sigla)} (mínimo ${qtd(a.estoqueMinimo, sigla)}).`, 'Estoque baixo');

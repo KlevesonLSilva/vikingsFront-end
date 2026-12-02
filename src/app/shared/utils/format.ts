@@ -62,3 +62,28 @@ export function cpfValido(cpf: string | null | undefined): boolean {
 export function normalizar(s: string | null | undefined): string {
   return (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
+
+/** Encaixa os digitos nos "0" do padrao ("(00) 00000-0000"); para quando os digitos acabam. */
+export function aplicarPadrao(digitos: string, padrao: string): string {
+  let out = '';
+  let i = 0;
+  for (const ch of padrao) {
+    if (i >= digitos.length) break;
+    out += ch === '0' ? digitos[i++] : ch;
+  }
+  return out;
+}
+
+/** DDD + numero: 10 digitos (fixo) ou 11 (celular). */
+export function telefoneValido(tel: string | null | undefined): boolean {
+  const d = (tel ?? '').replace(/\D/g, '');
+  return (d.length === 10 || d.length === 11) && d[0] !== '0';
+}
+
+/** 61982815204 -> (61) 98281-5204 ; 6133334444 -> (61) 3333-4444 ; fora do padrao: como veio. */
+export function formatarTelefone(tel: string | null | undefined): string {
+  const d = (tel ?? '').replace(/\D/g, '');
+  if (d.length === 11) return aplicarPadrao(d, '(00) 00000-0000');
+  if (d.length === 10) return aplicarPadrao(d, '(00) 0000-0000');
+  return tel ?? '';
+}

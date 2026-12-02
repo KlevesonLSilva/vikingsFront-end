@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
@@ -17,8 +19,10 @@ import {
   PageHeaderComponent,
   SearchInputComponent,
 } from '../../shared/components';
-import { brl, formatarCpf, normalizar } from '../../shared/utils/format';
-import { cpfValidator } from '../../shared/utils/validators';
+import { MascaraInputDirective } from '../../shared/directives';
+import { brl, formatarCpf, formatarTelefone, normalizar, telefoneValido } from '../../shared/utils/format';
+import { cpfValidator, telefoneValidator } from '../../shared/utils/validators';
+import { SaldoClienteDialogComponent } from './saldo-cliente-dialog.component';
 
 @Component({
   selector: 'app-clientes',
@@ -26,8 +30,10 @@ import { cpfValidator } from '../../shared/utils/validators';
   imports: [
     ReactiveFormsModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatTooltipModule,
+    MascaraInputDirective,
     ButtonComponent,
     CardComponent,
     DataTableComponent,
@@ -54,7 +60,7 @@ import { cpfValidator } from '../../shared/utils/validators';
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>CPF</mat-label>
-            <input matInput formControlName="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" (blur)="formatarCpfDigitado()" />
+            <input matInput appMascara="cpf" formControlName="cpf" placeholder="000.000.000-00" />
             @if (form.controls.cpf.hasError('cpf')) {
               <mat-error>CPF inválido</mat-error>
             } @else if (form.controls.cpf.hasError('required')) {
@@ -63,7 +69,10 @@ import { cpfValidator } from '../../shared/utils/validators';
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Telefone</mat-label>
-            <input matInput formControlName="telefone" inputmode="tel" placeholder="(00) 00000-0000" />
+            <input matInput appMascara="telefone" formControlName="telefone" inputmode="tel" placeholder="(00) 00000-0000" />
+            @if (form.controls.telefone.hasError('telefone')) {
+              <mat-error>Informe DDD + número (10 ou 11 dígitos)</mat-error>
+            }
           </mat-form-field>
           <div class="flex justify-end gap-2 sm:col-span-3">
             <app-button variant="secondary" (click)="fecharForm()">Cancelar</app-button>
@@ -84,12 +93,24 @@ import { cpfValidator } from '../../shared/utils/validators';
     />
 
     <ng-template #saldoTpl let-c>
-      <span [class]="c.saldoConta < 0 ? 'font-semibold text-red-300' : c.saldoConta > 0 ? 'text-emerald-300' : 'text-zinc-400'">
-        {{ brl(c.saldoConta) }}
-      </span>
+      <span class="tabular-nums" [class]="c.saldoConta > 0 ? 'font-semibold text-emerald-300' : 'text-zinc-400'">{{ brl(c.saldoConta) }}</span>
+    </ng-template>
+
+    <ng-template #telefoneTpl let-c>
+      @if (!c.telefone) {
+        <span class="text-zinc-500">—</span>
+      } @else if (telefoneValido(c.telefone)) {
+        {{ formatarTelefone(c.telefone) }}
+      } @else {
+        <span class="inline-flex items-center gap-1 text-red-300" matTooltip="Telefone inválido: edite o cliente e corrija">
+          <mat-icon class="!h-4 !w-4 !text-[16px]" aria-hidden="true">error</mat-icon>{{ c.telefone }}
+          <span class="sr-only">(telefone inválido)</span>
+        </span>
+      }
     </ng-template>
 
     <ng-template #acoesTpl let-c>
+      <app-button variant="ghost" size="sm" icon="account_balance_wallet" [ariaLabel]="'Saldo de ' + c.nome" matTooltip="Saldo e recarga" (click)="abrirSaldo(c)" />
       <app-button variant="ghost" size="sm" icon="edit" [ariaLabel]="'Editar ' + c.nome" matTooltip="Editar" (click)="abrirForm(c)" />
       @if (gestor()) {
         <app-button variant="ghost" size="sm" icon="delete" [ariaLabel]="'Excluir ' + c.nome" matTooltip="Excluir" (click)="excluir(c)" />
@@ -103,8 +124,11 @@ export class ClientesComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly brl = brl;
+  protected readonly formatarTelefone = formatarTelefone;
+  protected readonly telefoneValido = telefoneValido;
   protected readonly gestor = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE'));
 
   protected readonly clientes = signal<Cliente[]>([]);
@@ -115,11 +139,12 @@ export class ClientesComponent implements OnInit {
   protected readonly busca = signal('');
 
   private readonly saldoTpl = viewChild.required<TemplateRef<{ $implicit: Cliente }>>('saldoTpl');
+  private readonly telefoneTpl = viewChild.required<TemplateRef<{ $implicit: Cliente }>>('telefoneTpl');
 
   protected readonly colunas = computed<DataTableColumn<Cliente>[]>(() => [
     { key: 'nome', header: 'Nome' },
     { key: 'cpf', header: 'CPF', cell: (c) => formatarCpf(c.cpf) },
-    { key: 'telefone', header: 'Telefone' },
+    { key: 'telefone', header: 'Telefone', template: this.telefoneTpl() },
     { key: 'saldoConta', header: 'Saldo', align: 'right', template: this.saldoTpl() },
   ]);
 
@@ -137,10 +162,14 @@ export class ClientesComponent implements OnInit {
   protected readonly form = this.fb.group({
     nome: ['', [Validators.required, Validators.maxLength(120)]],
     cpf: ['', [Validators.required, cpfValidator]],
-    telefone: ['', Validators.maxLength(20)],
+    telefone: ['', telefoneValidator],
   });
 
   ngOnInit(): void {
+    this.carregar();
+  }
+
+  private carregar(): void {
     this.carregando.set(true);
     this.api.listar().subscribe({
       next: (l) => {
@@ -153,13 +182,20 @@ export class ClientesComponent implements OnInit {
 
   abrirForm(c?: Cliente): void {
     this.editando.set(c ?? null);
-    this.form.reset({ nome: c?.nome ?? '', cpf: formatarCpf(c?.cpf), telefone: c?.telefone ?? '' });
+    this.form.reset({ nome: c?.nome ?? '', cpf: c?.cpf ?? '', telefone: c?.telefone ?? '' });
+    if (c?.telefone) this.form.controls.telefone.markAsTouched(); // mostra logo se o telefone salvo for invalido
     this.formAberto.set(true);
   }
 
-  formatarCpfDigitado(): void {
-    const c = this.form.controls.cpf;
-    c.setValue(formatarCpf(c.value));
+  abrirSaldo(c: Cliente): void {
+    this.dialog
+      .open<SaldoClienteDialogComponent, Cliente, Cliente>(SaldoClienteDialogComponent, {
+        data: c,
+        width: '560px',
+        maxWidth: 'calc(100vw - 32px)',
+      })
+      .afterClosed()
+      .subscribe(() => this.carregar());
   }
 
   fecharForm(): void {

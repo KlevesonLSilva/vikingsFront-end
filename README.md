@@ -22,10 +22,11 @@ src/app/
     components/  button, card, stat-card, page-header, data-table, confirm-dialog, badge,
                  search-input, quantity-stepper, produto-card, mesa-card, filtro-periodo,
                  charts/ (line-chart, bar-list, segmented-bar)
-    utils/       formatação (R$, %, CPF, eixos), validadores
+    directives/  máscaras: appMoeda (R$), appMascara (CPF, telefone)
+    utils/       formatação (R$, %, CPF, telefone, eixos), validadores, períodos
   features/
     auth/ layout/ inicio/ usuarios/
-    clientes/    cadastro de clientes membros
+    clientes/    cadastro de clientes membros; saldo pré-pago (recarga, extrato, estorno)
     pdv/         PdvStore (signals), mesas, comanda, remoção, pagamento   (Fase 4)
     estoque/     cadastro ÚNICO de itens à venda: por unidade (controla estoque) ou por dose
                  (venda livre). Todos consultam; ADMIN/GERENTE cadastram/editam/ajustam

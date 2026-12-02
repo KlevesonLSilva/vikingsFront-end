@@ -23,6 +23,9 @@ npx ng build       # build de produção — é a verificação usada (tipagem d
 - `core/`: serviços singleton — `auth/` (sessão em signal persistida em `localStorage`, guards `authGuard`,
   `guestGuard`, `roleGuard`), `http/` (interceptors e clientes da API), `toast/`, `estoque/`, `models/`.
 - `shared/components/`: componentes reutilizáveis, todos exportados pelo barrel `index.ts` (importe de lá).
+- `shared/directives/`: máscaras como `ControlValueAccessor`. Todo campo de dinheiro usa `appMoeda` (o controle recebe
+  `number`; dígitos entram pelos centavos) com `floatLabel="always"`, prefixo `R$` e `placeholder="0,00"`. CPF e
+  telefone usam `appMascara="cpf" | "telefone"` (o controle guarda só dígitos).
 - `features/`: telas carregadas sob demanda pelas rotas em `app.routes.ts`. Rotas restritas usam
   `canActivate: [roleGuard], data: { roles: GESTORES }`.
 - Componentes são standalone, `ChangeDetectionStrategy.OnPush`, com template inline e `input()/output()/model()`.
@@ -49,6 +52,10 @@ Clientes REST de cadastro estendem `core/http/crud-api.ts`.
   "Filtrar por item" a partir das próprias compras — um item que virou DOSE (ou foi excluído) continua filtrável.
 - Filtros de período usam `shared/components/filtro-periodo` + `shared/utils/periodo.ts` (atalhos, De/Até, "Tudo"
   opcional via `[comTudo]`); Relatórios e Compras compartilham esse componente.
+- **Saldo do membro** = crédito pré-pago. Recarga e extrato ficam no diálogo `features/clientes/saldo-cliente-dialog`;
+  a forma `SALDO` aparece no painel de pagamento só em conta de membro (limite = menor entre restante e
+  `conta.clienteSaldo`) e na venda direta com escolha do membro. `MetodoCaixa` (= sem SALDO) tipa recargas e os
+  recebimentos dos relatórios.
 - Campos de custo chegam `null` para perfis não gestores; a UI esconde colunas de custo com `auth.temPerfil(...)`.
 
 ### Estilo e gráficos

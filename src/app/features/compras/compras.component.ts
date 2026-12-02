@@ -23,6 +23,7 @@ import {
   FiltroPeriodoComponent,
   PageHeaderComponent,
 } from '../../shared/components';
+import { MoedaInputDirective } from '../../shared/directives';
 import { PeriodoFiltro, PresetPeriodo, calcularPeriodo, rotuloPeriodo } from '../../shared/utils/periodo';
 import { brl, brlUnitario, normalizar, qtd } from '../../shared/utils/format';
 
@@ -50,6 +51,7 @@ function agoraLocal(): string {
     DataTableComponent,
     FiltroPeriodoComponent,
     PageHeaderComponent,
+    MoedaInputDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -80,10 +82,10 @@ function agoraLocal(): string {
             <input matInput type="number" min="1" step="1" formControlName="quantidade" />
             <span matTextSuffix>un</span>
           </mat-form-field>
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" floatLabel="always">
             <mat-label>Custo por unidade</mat-label>
             <span matTextPrefix>R$&nbsp;</span>
-            <input matInput type="number" min="0" step="0.01" formControlName="custoUnitario" />
+            <input matInput appMoeda placeholder="0,00" formControlName="custoUnitario" />
             <mat-hint>Total: {{ brl(totalPrevisto()) }}</mat-hint>
           </mat-form-field>
         </div>
@@ -95,10 +97,10 @@ function agoraLocal(): string {
               Item novo: "{{ valores().nome?.trim() }}" será cadastrado no estoque (vendido por unidade).
             </p>
             <div class="grid gap-x-4 sm:grid-cols-3">
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" floatLabel="always">
                 <mat-label>Preço de venda</mat-label>
                 <span matTextPrefix>R$&nbsp;</span>
-                <input matInput type="number" min="0" step="0.01" formControlName="precoVenda" />
+                <input matInput appMoeda placeholder="0,00" formControlName="precoVenda" />
                 <mat-hint>Obrigatório para vender no PDV</mat-hint>
               </mat-form-field>
               <mat-form-field appearance="outline">

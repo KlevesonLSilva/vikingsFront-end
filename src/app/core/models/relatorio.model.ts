@@ -1,7 +1,8 @@
-import { MetodoPagamento } from './conta.model';
+import { MetodoCaixa } from './conta.model';
 
+/** Entradas de caixa: pagamentos de contas (exceto saldo) + recargas de saldo. */
 export interface RecebimentoMetodo {
-  metodo: MetodoPagamento;
+  metodo: MetodoCaixa;
   valor: number;
   quantidade: number;
   percentual: number | null;
@@ -22,11 +23,17 @@ export interface Dre {
   receitaPerdida: number;
   recebimentos: RecebimentoMetodo[];
   totalRecebido: number;
+  /** Parte dos recebimentos que veio de recargas de saldo. */
+  recargasSaldo: number;
+  /** Contas pagas com saldo (não é entrada de caixa). */
+  pagoComSaldo: number;
   operacao: {
     contasAbertas: number;
     totalEmConsumo: number;
     contasAguardandoPagamento: number;
     totalAReceber: number;
+    /** Crédito pré-pago dos membros ainda não consumido. */
+    saldoClientes: number;
   };
 }
 

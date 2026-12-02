@@ -1,10 +1,34 @@
+import { MetodoCaixa } from './conta.model';
+
 // ---------- Clientes ----------
 export interface Cliente {
   id: number;
   nome: string;
   cpf: string;
   telefone: string | null;
+  /** Crédito pré-pago disponível. */
   saldoConta: number;
+}
+
+export type TipoMovimentoSaldo = 'RECARGA' | 'ESTORNO_RECARGA' | 'PAGAMENTO' | 'ESTORNO_PAGAMENTO';
+
+/** Linha do extrato de saldo; valor com sinal (+ crédito / − débito). */
+export interface MovimentoSaldo {
+  id: number;
+  tipo: TipoMovimentoSaldo;
+  valor: number;
+  saldoApos: number;
+  metodo: MetodoCaixa | null;
+  contaId: number | null;
+  contaDescricao: string | null;
+  usuarioNome: string;
+  dataMovimento: string;
+  estornado: boolean;
+}
+
+export interface RecargaRequest {
+  valor: number;
+  metodo: MetodoCaixa;
 }
 
 export interface ClienteRequest {

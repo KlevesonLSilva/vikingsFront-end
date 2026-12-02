@@ -1,17 +1,23 @@
 export type TipoConta = 'TEMPORARIA' | 'MEMBRO';
 export type StatusConta = 'ABERTA' | 'FECHADA' | 'PAGA';
-export type MetodoPagamento = 'PIX' | 'CARTAO' | 'DINHEIRO';
+/** SALDO = crédito pré-pago do cliente membro (o dinheiro entrou na recarga). */
+export type MetodoPagamento = 'PIX' | 'CARTAO' | 'DINHEIRO' | 'SALDO';
+/** Formas que trazem dinheiro novo para o caixa (válidas para recarga de saldo). */
+export type MetodoCaixa = Exclude<MetodoPagamento, 'SALDO'>;
+export const METODOS_CAIXA: MetodoCaixa[] = ['PIX', 'CARTAO', 'DINHEIRO'];
 
 export const METODO_LABEL: Record<MetodoPagamento, string> = {
   PIX: 'Pix',
   CARTAO: 'Cartão',
   DINHEIRO: 'Dinheiro',
+  SALDO: 'Saldo',
 };
 
 export const METODO_ICONE: Record<MetodoPagamento, string> = {
   PIX: 'qr_code_2',
   CARTAO: 'credit_card',
   DINHEIRO: 'payments',
+  SALDO: 'account_balance_wallet',
 };
 
 export interface ItemConta {
@@ -51,6 +57,8 @@ export interface Conta {
   pagamentos: Pagamento[];
   totalPago: number;
   saldoRestante: number;
+  /** Crédito pré-pago disponível do cliente (conta de membro); null sem cliente. */
+  clienteSaldo: number | null;
 }
 
 export interface AlertaEstoque {
@@ -70,6 +78,8 @@ export interface OperacaoConta {
 export interface VendaDiretaRequest {
   itens: { produtoId: number; quantidade: number }[];
   pagamentos: { valorPago: number; metodo: MetodoPagamento }[];
+  /** Membro da venda; obrigatório para pagar com SALDO. */
+  clienteId?: number | null;
 }
 
 export interface AbrirContaRequest {

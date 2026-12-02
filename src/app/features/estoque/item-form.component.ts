@@ -10,6 +10,7 @@ import { ItemApi } from '../../core/http/item-api.service';
 import { Item, ItemRequest, TipoItem } from '../../core/models/item.model';
 import { ToastService } from '../../core/toast/toast.service';
 import { ButtonComponent, CardComponent, ConfirmDialogService } from '../../shared/components';
+import { MoedaInputDirective } from '../../shared/directives';
 import { normalizar, qtd } from '../../shared/utils/format';
 
 /**
@@ -19,7 +20,7 @@ import { normalizar, qtd } from '../../shared/utils/format';
 @Component({
   selector: 'app-item-form',
   standalone: true,
-  imports: [ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatIconModule, MatInputModule, ButtonComponent, CardComponent],
+  imports: [ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatIconModule, MatInputModule, ButtonComponent, CardComponent, MoedaInputDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-card [title]="item() ? 'Editar item' : 'Novo item'">
@@ -54,10 +55,10 @@ import { normalizar, qtd } from '../../shared/utils/format';
               }
             </mat-autocomplete>
           </mat-form-field>
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" floatLabel="always">
             <mat-label>Preço de venda</mat-label>
             <span matTextPrefix>R$&nbsp;</span>
-            <input matInput type="number" min="0" step="0.01" formControlName="precoVenda" />
+            <input matInput appMoeda placeholder="0,00" formControlName="precoVenda" />
           </mat-form-field>
 
           @if (tipo() === 'UNIDADE') {
@@ -68,10 +69,10 @@ import { normalizar, qtd } from '../../shared/utils/format';
               <mat-hint>Avisa quando chegar nesta quantidade</mat-hint>
             </mat-form-field>
           } @else {
-            <mat-form-field appearance="outline">
+            <mat-form-field appearance="outline" floatLabel="always">
               <mat-label>Custo por dose (opcional)</mat-label>
               <span matTextPrefix>R$&nbsp;</span>
-              <input matInput type="number" min="0" step="0.01" formControlName="custoDose" />
+              <input matInput appMoeda placeholder="0,00" formControlName="custoDose" />
               <mat-hint>Usado no cálculo do lucro</mat-hint>
             </mat-form-field>
           }
