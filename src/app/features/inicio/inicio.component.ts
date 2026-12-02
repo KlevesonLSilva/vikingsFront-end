@@ -24,7 +24,6 @@ import { CardComponent, PageHeaderComponent, StatCardComponent } from '../../sha
 
     <app-card class="mt-6" title="Próximos módulos">
       <ul class="list-inside list-disc space-y-1 text-sm text-zinc-300">
-        <li>Cadastros: clientes, insumos, lotes de compra, produtos e ficha técnica</li>
         <li>Contas e comandas com baixa automática de estoque</li>
         <li>PDV e fechamento de contas</li>
         <li>DRE e dashboards gerenciais</li>
