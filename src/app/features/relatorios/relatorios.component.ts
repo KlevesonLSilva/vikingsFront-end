@@ -141,13 +141,13 @@ function paraPeriodo(p: PeriodoFiltro): Periodo {
               <div class="flex justify-between"><dt class="text-zinc-400">Receita que deixou de entrar (perdas)</dt><dd class="tabular-nums text-zinc-100">{{ brl(d.receitaPerdida) }}</dd></div>
               <div class="flex justify-between"><dt class="text-zinc-400">Recebido no período (caixa)</dt><dd class="tabular-nums text-zinc-100">{{ brl(d.totalRecebido) }}</dd></div>
               @if (d.recargasSaldo || d.pagoComSaldo) {
-                <div class="flex justify-between pl-3"><dt class="text-zinc-500">· dos quais recargas de saldo</dt><dd class="tabular-nums text-zinc-300">{{ brl(d.recargasSaldo) }}</dd></div>
+                <div class="flex justify-between pl-3"><dt class="text-zinc-500">· Saldo a ser usado</dt><dd class="tabular-nums text-zinc-300">{{ brl(d.recargasSaldo) }}</dd></div>
                 <div class="flex justify-between"><dt class="text-zinc-400">Pago com saldo (não entra no caixa)</dt><dd class="tabular-nums text-zinc-100">{{ brl(d.pagoComSaldo) }}</dd></div>
               }
             </dl>
           </app-card>
         </div>
-
+ 
         <!-- Distribuicoes + operacao -->
         <div class="mb-6 grid gap-4 lg:grid-cols-3">
           <app-card title="Recebimentos por forma de pagamento" subtitle="Entradas de caixa: pagamentos de contas e recargas de saldo">

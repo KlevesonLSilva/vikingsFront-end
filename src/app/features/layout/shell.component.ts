@@ -29,7 +29,7 @@ const NAV: NavItem[] = [
   { label: 'PDV', icon: 'point_of_sale', link: '/pdv' },
   { label: 'Estoque', icon: 'warehouse', link: '/estoque' },
   { label: 'Compras', icon: 'shopping_cart', link: '/compras', perfis: GESTORES },
-  { label: 'Clientes', icon: 'badge', link: '/clientes' },
+  { label: 'Membros', icon: 'badge', link: '/clientes' },
   { label: 'Relatórios', icon: 'insights', link: '/relatorios', perfis: GESTORES },
   { label: 'Usuários', icon: 'group', link: '/usuarios', perfis: ['ROLE_ADMIN'] },
 ];

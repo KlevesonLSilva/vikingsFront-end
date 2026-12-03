@@ -42,9 +42,9 @@ import { SaldoClienteDialogComponent } from './saldo-cliente-dialog.component';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page-header title="Clientes membros" subtitle="Clientes com conta no bar" icon="badge">
+    <app-page-header title="Membros" subtitle="Membros com conta no bar" icon="badge">
       @if (!formAberto()) {
-        <app-button icon="person_add" (click)="abrirForm()">Novo cliente</app-button>
+        <app-button icon="person_add" (click)="abrirForm()">Novo Membro</app-button>
       }
     </app-page-header>
 
