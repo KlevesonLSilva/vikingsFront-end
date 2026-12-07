@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -31,6 +31,7 @@ import { UsuarioApiService } from './usuario-api.service';
   selector: 'app-usuarios',
   standalone: true,
   imports: [
+    FormsModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
@@ -81,6 +82,22 @@ import { UsuarioApiService } from './usuario-api.service';
       </app-card>
     }
 
+    @if (trocandoSenha(); as alvo) {
+      <app-card class="mb-6" [title]="'Nova senha para ' + alvo.nome">
+        <form (ngSubmit)="salvarSenha(alvo)" class="grid gap-x-4 sm:grid-cols-2">
+          <mat-form-field appearance="outline">
+            <mat-label>Nova senha</mat-label>
+            <input matInput type="password" [formControl]="novaSenha" autocomplete="new-password" />
+            <mat-hint>Mínimo de 8 caracteres</mat-hint>
+          </mat-form-field>
+          <div class="flex items-center justify-end gap-2">
+            <app-button variant="secondary" (click)="trocandoSenha.set(null)">Cancelar</app-button>
+            <app-button type="submit" icon="save" [loading]="salvando()" [disabled]="novaSenha.invalid">Salvar senha</app-button>
+          </div>
+        </form>
+      </app-card>
+    }
+
     <app-data-table
       [data]="usuarios()"
       [columns]="colunas()"
@@ -99,6 +116,14 @@ import { UsuarioApiService } from './usuario-api.service';
     </ng-template>
 
     <ng-template #acoesTpl let-u>
+      <app-button
+        variant="ghost"
+        size="sm"
+        icon="key"
+        [ariaLabel]="'Alterar senha de ' + u.nome"
+        matTooltip="Alterar senha"
+        (click)="abrirTrocaSenha(u)"
+      />
       <app-button
         variant="ghost"
         size="sm"
@@ -139,6 +164,27 @@ export class UsuariosComponent implements OnInit {
     senha: ['', [Validators.required, Validators.minLength(6)]],
     perfil: ['ROLE_GARCOM' as Perfil, Validators.required],
   });
+
+  protected readonly trocandoSenha = signal<Usuario | null>(null);
+  protected readonly novaSenha = this.fb.control('', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]);
+
+  abrirTrocaSenha(u: Usuario): void {
+    this.novaSenha.reset();
+    this.trocandoSenha.set(u);
+  }
+
+  salvarSenha(u: Usuario): void {
+    if (this.novaSenha.invalid) return;
+    this.salvando.set(true);
+    this.api.atualizar(u.id, { nome: u.nome, perfil: u.perfil, ativo: u.ativo, senha: this.novaSenha.value }).subscribe({
+      next: () => {
+        this.toast.success(`Senha de ${u.nome} alterada.`);
+        this.salvando.set(false);
+        this.trocandoSenha.set(null);
+      },
+      error: () => this.salvando.set(false),
+    });
+  }
 
   ngOnInit(): void {
     this.carregar();
