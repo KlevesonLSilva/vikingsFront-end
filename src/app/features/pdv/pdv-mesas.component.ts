@@ -7,18 +7,19 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { interval } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { Conta } from '../../core/models/conta.model';
-import { ButtonComponent, MesaCardComponent, PageHeaderComponent } from '../../shared/components';
-import { brl } from '../../shared/utils/format';
+import { Conta, tituloConta } from '../../core/models/conta.model';
+import { ButtonComponent, MesaCardComponent, PageHeaderComponent, SearchInputComponent } from '../../shared/components';
+import { brl, normalizar } from '../../shared/utils/format';
 import { AbrirContaDialogComponent } from './abrir-conta-dialog.component';
 import { PdvStore } from './pdv.store';
 
 type Aba = 'ABERTAS' | 'FECHADAS';
+type FiltroTipo = 'TODAS' | 'MEMBRO' | 'TEMPORARIA';
 
 @Component({
   selector: 'app-pdv-mesas',
   standalone: true,
-  imports: [MatIconModule, MatProgressBarModule, ButtonComponent, MesaCardComponent, PageHeaderComponent],
+  imports: [MatIconModule, MatProgressBarModule, ButtonComponent, MesaCardComponent, PageHeaderComponent, SearchInputComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="PDV" subtitle="Mesas e contas em atendimento" icon="point_of_sale">
@@ -42,6 +43,20 @@ type Aba = 'ABERTAS' | 'FECHADAS';
       <span class="ml-auto text-sm text-zinc-400">Em aberto: <strong class="text-zinc-100">{{ totalEmAberto() }}</strong></span>
     </div>
 
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+      <app-search-input class="w-full sm:max-w-xs" placeholder="Buscar por nome ou mesa" [(value)]="busca" />
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por tipo de conta">
+        @for (f of filtrosTipo; track f.id) {
+          <button type="button" [attr.aria-pressed]="tipo() === f.id"
+            class="rounded-full border px-4 py-2 text-sm font-medium transition-colors"
+            [class]="tipo() === f.id ? 'border-brand-400 bg-brand-400/15 text-brand-300' : 'border-surface-border text-zinc-300 hover:border-zinc-500'"
+            (click)="tipo.set(f.id)">
+            {{ f.label }}
+          </button>
+        }
+      </div>
+    </div>
+
     @if (store.carregando()) {
       <mat-progress-bar mode="indeterminate" class="mb-4" />
     }
@@ -50,7 +65,13 @@ type Aba = 'ABERTAS' | 'FECHADAS';
       @for (c of lista(); track c.id) {
         <app-mesa-card [conta]="c" [agora]="agora()" (abrir)="entrar(c)" />
       } @empty {
-        @if (!store.carregando()) {
+        @if (!store.carregando() && filtrando()) {
+          <div class="col-span-full flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-border px-6 py-16 text-center text-zinc-400">
+            <mat-icon class="!h-12 !w-12 !text-[48px] text-zinc-600">search_off</mat-icon>
+            <p>Nenhuma conta encontrada com esse filtro.</p>
+            <app-button variant="secondary" (click)="limparFiltros()">Limpar filtros</app-button>
+          </div>
+        } @else if (!store.carregando()) {
           <div class="col-span-full flex flex-col items-center gap-3 rounded-xl border border-dashed border-surface-border px-6 py-16 text-center text-zinc-400">
             <mat-icon class="!h-12 !w-12 !text-[48px] text-zinc-600">{{ aba() === 'ABERTAS' ? 'table_restaurant' : 'task_alt' }}</mat-icon>
             <p>{{ aba() === 'ABERTAS' ? 'Nenhuma conta aberta.' : 'Nenhuma conta aguardando pagamento.' }}</p>
@@ -73,12 +94,25 @@ export class PdvMesasComponent implements OnInit {
   protected readonly aba = signal<Aba>('ABERTAS');
   protected readonly agora = signal(Date.now());
 
+  protected readonly busca = signal('');
+  protected readonly tipo = signal<FiltroTipo>('TODAS');
+  protected readonly filtrosTipo: { id: FiltroTipo; label: string }[] = [
+    { id: 'TODAS', label: 'Todas' },
+    { id: 'MEMBRO', label: 'Membros' },
+    { id: 'TEMPORARIA', label: 'Não membros' },
+  ];
+  protected readonly filtrando = computed(() => !!this.busca().trim() || this.tipo() !== 'TODAS');
+
+  private readonly abertas = computed(() => this.filtrar(this.store.abertas()));
+  private readonly fechadas = computed(() => this.filtrar(this.store.fechadas()));
+
+  /** As quantidades das abas acompanham o filtro, para mostrar em qual delas está a conta procurada. */
   protected readonly abas = computed(() => [
-    { id: 'ABERTAS' as Aba, label: 'Abertas', qtd: this.store.abertas().length },
-    { id: 'FECHADAS' as Aba, label: 'Aguardando pagamento', qtd: this.store.fechadas().length },
+    { id: 'ABERTAS' as Aba, label: 'Abertas', qtd: this.abertas().length },
+    { id: 'FECHADAS' as Aba, label: 'Aguardando pagamento', qtd: this.fechadas().length },
   ]);
 
-  protected readonly lista = computed<Conta[]>(() => (this.aba() === 'ABERTAS' ? this.store.abertas() : this.store.fechadas()));
+  protected readonly lista = computed<Conta[]>(() => (this.aba() === 'ABERTAS' ? this.abertas() : this.fechadas()));
 
   /** Quanto ainda falta receber (saldo = total - pago; contas de membro reabertas podem ter pagamento parcial). */
   protected readonly totalEmAberto = computed(() =>
@@ -108,6 +142,19 @@ export class PdvMesasComponent implements OnInit {
       .open<AbrirContaDialogComponent, void, Conta>(AbrirContaDialogComponent, { width: '520px', maxWidth: 'calc(100vw - 32px)' })
       .afterClosed()
       .subscribe((c) => c && this.entrar(c));
+  }
+
+  limparFiltros(): void {
+    this.busca.set('');
+    this.tipo.set('TODAS');
+  }
+
+  private filtrar(contas: Conta[]): Conta[] {
+    const termo = normalizar(this.busca().trim());
+    const tipo = this.tipo();
+    return contas.filter(
+      (c) => (tipo === 'TODAS' || c.tipo === tipo) && (!termo || normalizar(tituloConta(c)).includes(termo)),
+    );
   }
 
   entrar(c: Conta): void {
