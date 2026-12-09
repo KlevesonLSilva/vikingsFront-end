@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, TemplateRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -49,37 +49,40 @@ import { SaldoClienteDialogComponent } from './saldo-cliente-dialog.component';
     </app-page-header>
 
     @if (formAberto()) {
-      <app-card class="mb-6" [title]="editando() ? 'Editar cliente' : 'Novo cliente'">
-        <form [formGroup]="form" (ngSubmit)="salvar()" class="grid gap-x-4 sm:grid-cols-3">
-          <mat-form-field appearance="outline">
-            <mat-label>Nome</mat-label>
-            <input matInput formControlName="nome" />
-            @if (form.controls.nome.hasError('required')) {
-              <mat-error>Informe o nome</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>CPF</mat-label>
-            <input matInput appMascara="cpf" formControlName="cpf" placeholder="000.000.000-00" />
-            @if (form.controls.cpf.hasError('cpf')) {
-              <mat-error>CPF inválido</mat-error>
-            } @else if (form.controls.cpf.hasError('required')) {
-              <mat-error>Informe o CPF</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Telefone</mat-label>
-            <input matInput appMascara="telefone" formControlName="telefone" inputmode="tel" placeholder="(00) 00000-0000" />
-            @if (form.controls.telefone.hasError('telefone')) {
-              <mat-error>Informe DDD + número (10 ou 11 dígitos)</mat-error>
-            }
-          </mat-form-field>
-          <div class="flex justify-end gap-2 sm:col-span-3">
-            <app-button variant="secondary" (click)="fecharForm()">Cancelar</app-button>
-            <app-button type="submit" icon="save" [loading]="salvando()" [disabled]="form.invalid">Salvar</app-button>
-          </div>
-        </form>
-      </app-card>
+      <!-- scroll-mt-20 compensa o cabecalho fixo ao rolar ate o formulario -->
+      <div #formBox class="mb-6 scroll-mt-20">
+        <app-card [title]="editando() ? 'Editar cliente' : 'Novo cliente'">
+          <form [formGroup]="form" (ngSubmit)="salvar()" class="grid gap-x-4 sm:grid-cols-3">
+            <mat-form-field appearance="outline">
+              <mat-label>Nome</mat-label>
+              <input matInput formControlName="nome" />
+              @if (form.controls.nome.hasError('required')) {
+                <mat-error>Informe o nome</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>CPF</mat-label>
+              <input matInput appMascara="cpf" formControlName="cpf" placeholder="000.000.000-00" />
+              @if (form.controls.cpf.hasError('cpf')) {
+                <mat-error>CPF inválido</mat-error>
+              } @else if (form.controls.cpf.hasError('required')) {
+                <mat-error>Informe o CPF</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Telefone</mat-label>
+              <input matInput appMascara="telefone" formControlName="telefone" inputmode="tel" placeholder="(00) 00000-0000" />
+              @if (form.controls.telefone.hasError('telefone')) {
+                <mat-error>Informe DDD + número (10 ou 11 dígitos)</mat-error>
+              }
+            </mat-form-field>
+            <div class="flex justify-end gap-2 sm:col-span-3">
+              <app-button variant="secondary" (click)="fecharForm()">Cancelar</app-button>
+              <app-button type="submit" icon="save" [loading]="salvando()" [disabled]="form.invalid">Salvar</app-button>
+            </div>
+          </form>
+        </app-card>
+      </div>
     }
 
     <app-search-input class="mb-4 max-w-sm" placeholder="Buscar por nome, CPF ou telefone" [(value)]="busca" />
@@ -125,6 +128,7 @@ export class ClientesComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
 
   protected readonly brl = brl;
   protected readonly formatarTelefone = formatarTelefone;
@@ -138,6 +142,7 @@ export class ClientesComponent implements OnInit {
   protected readonly editando = signal<Cliente | null>(null);
   protected readonly busca = signal('');
 
+  private readonly formBox = viewChild<ElementRef<HTMLElement>>('formBox');
   private readonly saldoTpl = viewChild.required<TemplateRef<{ $implicit: Cliente }>>('saldoTpl');
   private readonly telefoneTpl = viewChild.required<TemplateRef<{ $implicit: Cliente }>>('telefoneTpl');
 
@@ -185,6 +190,16 @@ export class ClientesComponent implements OnInit {
     this.form.reset({ nome: c?.nome ?? '', cpf: c?.cpf ?? '', telefone: c?.telefone ?? '' });
     if (c?.telefone) this.form.controls.telefone.markAsTouched(); // mostra logo se o telefone salvo for invalido
     this.formAberto.set(true);
+    // o formulario fica no topo da pagina: sem isto, editar uma linha rolada parece nao fazer nada
+    afterNextRender(() => this.mostrarForm(), { injector: this.injector });
+  }
+
+  /** Rola ate o formulario recem-aberto e foca o primeiro campo. */
+  private mostrarForm(): void {
+    const el = this.formBox()?.nativeElement;
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.querySelector('input')?.focus({ preventScroll: true });
   }
 
   abrirSaldo(c: Cliente): void {

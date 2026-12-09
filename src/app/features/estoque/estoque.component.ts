@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, TemplateRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -64,7 +64,13 @@ function situacao(i: Item): Situacao {
     </app-page-header>
 
     @if (formAberto()) {
-      <app-item-form class="mb-6 block" [item]="editando()" [categorias]="categorias()" (salvo)="aoSalvar()" (cancelar)="fecharForm()" />
+      <!-- scroll-mt-20 compensa o cabecalho fixo ao rolar ate o formulario -->
+      <div #formBox class="mb-6 scroll-mt-20">
+        <!-- a chave muda a cada abertura: recria o formulario para carregar o item escolhido -->
+        @for (chave of [abertura()]; track chave) {
+          <app-item-form [item]="editando()" [categorias]="categorias()" (salvo)="aoSalvar()" (cancelar)="fecharForm()" />
+        }
+      </div>
     }
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2" [class]="gestor() ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
@@ -134,6 +140,7 @@ export class EstoqueComponent implements OnInit {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
 
   /** ?filtro=baixo (vindo do alerta no topo da tela). */
   readonly filtro = input<string>();
@@ -146,6 +153,8 @@ export class EstoqueComponent implements OnInit {
   protected readonly filtroAtual = signal<Filtro>('todos');
   protected readonly formAberto = signal(false);
   protected readonly editando = signal<Item | null>(null);
+  /** Identifica cada abertura do formulario (ver template). */
+  protected readonly abertura = signal(0);
 
   protected readonly categorias = computed(() =>
     [...new Set(this.estoque.itens().map((i) => i.categoria))].sort((a, b) => a.localeCompare(b)),
@@ -197,6 +206,7 @@ export class EstoqueComponent implements OnInit {
       .sort((a, b) => peso[situacao(a)] - peso[situacao(b)] || a.nome.localeCompare(b.nome));
   });
 
+  private readonly formBox = viewChild<ElementRef<HTMLElement>>('formBox');
   private readonly nomeTpl = viewChild.required<TemplateRef<{ $implicit: Item }>>('nomeTpl');
   private readonly qtdTpl = viewChild.required<TemplateRef<{ $implicit: Item }>>('qtdTpl');
   private readonly situacaoTpl = viewChild.required<TemplateRef<{ $implicit: Item }>>('situacaoTpl');
@@ -237,12 +247,19 @@ export class EstoqueComponent implements OnInit {
   // ---- cadastro (gestores)
 
   abrirForm(i?: Item): void {
-    // recria o formulario ao trocar de item
-    this.formAberto.set(false);
-    queueMicrotask(() => {
-      this.editando.set(i ?? null);
-      this.formAberto.set(true);
-    });
+    this.editando.set(i ?? null);
+    this.formAberto.set(true);
+    this.abertura.update((n) => n + 1);
+    // o formulario fica no topo da pagina: sem isto, editar uma linha rolada parece nao fazer nada
+    afterNextRender(() => this.mostrarForm(), { injector: this.injector });
+  }
+
+  /** Rola ate o formulario recem-aberto e foca o primeiro campo. */
+  private mostrarForm(): void {
+    const el = this.formBox()?.nativeElement;
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.querySelector('input')?.focus({ preventScroll: true });
   }
 
   fecharForm(): void {
