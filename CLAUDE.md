@@ -36,6 +36,14 @@ npx ng build       # build de produção — é a verificação usada (tipagem d
 desligar estados de carregamento. Para tratar um erro manualmente, envie `context: new HttpContext().set(SILENCIAR_ERRO, true)`.
 Clientes REST de cadastro estendem `core/http/crud-api.ts`.
 
+### Formulários das telas de lista
+Estoque, Membros e Usuários editam num card no topo da página, não em diálogo. Como a linha clicada quase sempre está
+fora da vista, `abrirForm()` termina com `afterNextRender(() => this.mostrarForm(), { injector })`, que rola até o card
+(`#formBox` com `scroll-mt-20`, que compensa o cabeçalho fixo) e foca o primeiro campo — sem isso o lápis parece morto.
+Em Usuários o `PUT /api/usuarios/{id}` só altera nome, perfil e `ativo`: o login é imutável (campo desabilitado) e a
+senha tem fluxo próprio (botão da chave). Trocar o próprio perfil pede confirmação e só vale no próximo login, porque o
+JWT já emitido carrega o perfil antigo.
+
 ### Estoque, compras e PDV (estado em signals)
 - **Estoque é o cadastro único do que se vende**: `ItemApi` → `/api/itens`, com itens `UNIDADE` (controla estoque) ou
   `DOSE` (venda livre). As antigas rotas `/produtos`, `/insumos` e `/lotes-compra` redirecionam para Estoque/Compras.
@@ -68,6 +76,9 @@ Clientes REST de cadastro estendem `core/http/crud-api.ts`.
 
 ### Particularidades do Angular 18 já encontradas
 - `as` só é aceito no `@if` principal (não em `@else if`).
+- Desligar e religar um signal no mesmo ciclo (`set(false)` seguido de `set(true)`) **não** recria o bloco `@if`: o
+  Angular só enxerga o valor final, então o `ngOnInit` do filho não roda de novo e o formulário fica com os dados
+  antigos. Para recriar de verdade, use uma chave — `@for (chave of [abertura()]; track chave)` (ver Estoque).
 - `effect` que chama métodos que escrevem signals deve usar `untracked(...)`, para não recriar dependências.
 - Classes Tailwind com `:` (ex.: `lg:grid-cols-4`) vão em `[class]="..."`, não em `[class.lg:...]`.
 - Em grids, cards e gráficos precisam de `min-w-0` para não alargar a página no celular.

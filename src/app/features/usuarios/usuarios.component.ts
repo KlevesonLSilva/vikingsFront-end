@@ -1,8 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   OnInit,
   TemplateRef,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -15,6 +18,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
+import { AuthService } from '../../core/auth/auth.service';
 import { PERFIL_LABEL, Perfil, Usuario } from '../../core/models/usuario.model';
 import { ToastService } from '../../core/toast/toast.service';
 import {
@@ -51,52 +55,64 @@ import { UsuarioApiService } from './usuario-api.service';
       </app-button>
     </app-page-header>
 
-    @if (formAberto()) {
-      <app-card class="mb-6" title="Novo usuário">
-        <form [formGroup]="form" (ngSubmit)="salvar()" class="grid gap-x-4 sm:grid-cols-2">
-          <mat-form-field appearance="outline">
-            <mat-label>Nome</mat-label>
-            <input matInput formControlName="nome" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Login</mat-label>
-            <input matInput formControlName="login" autocapitalize="none" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Senha</mat-label>
-            <input matInput type="password" formControlName="senha" autocomplete="new-password" />
-            <mat-hint>Mínimo de 6 caracteres</mat-hint>
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Perfil</mat-label>
-            <mat-select formControlName="perfil">
-              @for (p of perfis; track p) {
-                <mat-option [value]="p">{{ perfilLabel[p] }}</mat-option>
+    <!-- scroll-mt-20 compensa o cabecalho fixo ao rolar ate o formulario -->
+    <div #formBox class="scroll-mt-20">
+      @if (formAberto()) {
+        <app-card class="mb-6" [title]="editando() ? 'Editar ' + editando()!.nome : 'Novo usuário'">
+          <form [formGroup]="form" (ngSubmit)="salvar()" class="grid gap-x-4 sm:grid-cols-2">
+            <mat-form-field appearance="outline">
+              <mat-label>Nome</mat-label>
+              <input matInput formControlName="nome" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Login</mat-label>
+              <input matInput formControlName="login" autocapitalize="none" />
+              @if (editando()) {
+                <mat-hint>O login não pode ser alterado</mat-hint>
               }
-            </mat-select>
-          </mat-form-field>
-          <div class="flex justify-end sm:col-span-2">
-            <app-button type="submit" icon="save" [loading]="salvando()" [disabled]="form.invalid">Salvar</app-button>
-          </div>
-        </form>
-      </app-card>
-    }
+            </mat-form-field>
+            @if (!editando()) {
+              <mat-form-field appearance="outline">
+                <mat-label>Senha</mat-label>
+                <input matInput type="password" formControlName="senha" autocomplete="new-password" />
+                <mat-hint>Mínimo de 6 caracteres</mat-hint>
+              </mat-form-field>
+            }
+            <mat-form-field appearance="outline">
+              <mat-label>Perfil</mat-label>
+              <mat-select formControlName="perfil">
+                @for (p of perfis; track p) {
+                  <mat-option [value]="p">{{ perfilLabel[p] }}</mat-option>
+                }
+              </mat-select>
+              @if (editando()) {
+                <mat-hint>Vale no próximo login do usuário</mat-hint>
+              }
+            </mat-form-field>
+            <div class="flex justify-end gap-2 sm:col-span-2">
+              <app-button variant="secondary" (click)="fecharForm()">Cancelar</app-button>
+              <app-button type="submit" icon="save" [loading]="salvando()" [disabled]="form.invalid">Salvar</app-button>
+            </div>
+          </form>
+        </app-card>
+      }
 
-    @if (trocandoSenha(); as alvo) {
-      <app-card class="mb-6" [title]="'Nova senha para ' + alvo.nome">
-        <form (ngSubmit)="salvarSenha(alvo)" class="grid gap-x-4 sm:grid-cols-2">
-          <mat-form-field appearance="outline">
-            <mat-label>Nova senha</mat-label>
-            <input matInput type="password" [formControl]="novaSenha" autocomplete="new-password" />
-            <mat-hint>Mínimo de 8 caracteres</mat-hint>
-          </mat-form-field>
-          <div class="flex items-center justify-end gap-2">
-            <app-button variant="secondary" (click)="trocandoSenha.set(null)">Cancelar</app-button>
-            <app-button type="submit" icon="save" [loading]="salvando()" [disabled]="novaSenha.invalid">Salvar senha</app-button>
-          </div>
-        </form>
-      </app-card>
-    }
+      @if (trocandoSenha(); as alvo) {
+        <app-card class="mb-6" [title]="'Nova senha para ' + alvo.nome">
+          <form (ngSubmit)="salvarSenha(alvo)" class="grid gap-x-4 sm:grid-cols-2">
+            <mat-form-field appearance="outline">
+              <mat-label>Nova senha</mat-label>
+              <input matInput type="password" [formControl]="novaSenha" autocomplete="new-password" />
+              <mat-hint>Mínimo de 8 caracteres</mat-hint>
+            </mat-form-field>
+            <div class="flex items-center justify-end gap-2">
+              <app-button variant="secondary" (click)="trocandoSenha.set(null)">Cancelar</app-button>
+              <app-button type="submit" icon="save" [loading]="salvando()" [disabled]="novaSenha.invalid">Salvar senha</app-button>
+            </div>
+          </form>
+        </app-card>
+      }
+    </div>
 
     <app-data-table
       [data]="usuarios()"
@@ -127,6 +143,14 @@ import { UsuarioApiService } from './usuario-api.service';
       <app-button
         variant="ghost"
         size="sm"
+        icon="edit"
+        [ariaLabel]="'Editar ' + u.nome"
+        matTooltip="Editar nome e perfil"
+        (click)="abrirForm(u)"
+      />
+      <app-button
+        variant="ghost"
+        size="sm"
         [icon]="u.ativo ? 'person_off' : 'person_check'"
         [ariaLabel]="(u.ativo ? 'Desativar ' : 'Reativar ') + u.nome"
         [matTooltip]="u.ativo ? 'Desativar' : 'Reativar'"
@@ -139,7 +163,9 @@ export class UsuariosComponent implements OnInit {
   private readonly api = inject(UsuarioApiService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmDialogService);
+  private readonly auth = inject(AuthService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly injector = inject(Injector);
 
   protected readonly perfis: Perfil[] = ['ROLE_ADMIN', 'ROLE_GERENTE', 'ROLE_CAIXA', 'ROLE_GARCOM'];
   protected readonly perfilLabel = PERFIL_LABEL;
@@ -148,7 +174,10 @@ export class UsuariosComponent implements OnInit {
   protected readonly carregando = signal(false);
   protected readonly salvando = signal(false);
   protected readonly formAberto = signal(false);
+  /** null = cadastro de um novo usuario. */
+  protected readonly editando = signal<Usuario | null>(null);
 
+  private readonly formBox = viewChild<ElementRef<HTMLElement>>('formBox');
   private readonly statusTpl = viewChild.required<TemplateRef<{ $implicit: Usuario }>>('statusTpl');
 
   protected readonly colunas = computed<DataTableColumn<Usuario>[]>(() => [
@@ -168,24 +197,6 @@ export class UsuariosComponent implements OnInit {
   protected readonly trocandoSenha = signal<Usuario | null>(null);
   protected readonly novaSenha = this.fb.control('', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]);
 
-  abrirTrocaSenha(u: Usuario): void {
-    this.novaSenha.reset();
-    this.trocandoSenha.set(u);
-  }
-
-  salvarSenha(u: Usuario): void {
-    if (this.novaSenha.invalid) return;
-    this.salvando.set(true);
-    this.api.atualizar(u.id, { nome: u.nome, perfil: u.perfil, ativo: u.ativo, senha: this.novaSenha.value }).subscribe({
-      next: () => {
-        this.toast.success(`Senha de ${u.nome} alterada.`);
-        this.salvando.set(false);
-        this.trocandoSenha.set(null);
-      },
-      error: () => this.salvando.set(false),
-    });
-  }
-
   ngOnInit(): void {
     this.carregar();
   }
@@ -201,24 +212,119 @@ export class UsuariosComponent implements OnInit {
     });
   }
 
+  // ---- cadastro e edicao
+
   alternarForm(): void {
-    this.formAberto.update((v) => !v);
-    this.form.reset();
+    if (this.formAberto()) this.fecharForm();
+    else this.abrirForm();
+  }
+
+  /** Sem usuario = novo cadastro; com usuario = editar nome e perfil. */
+  abrirForm(u?: Usuario): void {
+    this.trocandoSenha.set(null);
+    this.editando.set(u ?? null);
+    this.form.reset({ nome: u?.nome ?? '', login: u?.login ?? '', senha: '', perfil: u?.perfil ?? 'ROLE_GARCOM' });
+    // o backend nao troca login, e a senha tem fluxo proprio ("Alterar senha")
+    if (u) {
+      this.form.controls.login.disable();
+      this.form.controls.senha.disable();
+    } else {
+      this.form.controls.login.enable();
+      this.form.controls.senha.enable();
+    }
+    this.formAberto.set(true);
+    // o formulario fica no topo da pagina: sem isto, editar uma linha rolada parece nao fazer nada
+    afterNextRender(() => this.mostrarForm(), { injector: this.injector });
+  }
+
+  fecharForm(): void {
+    this.formAberto.set(false);
+    this.editando.set(null);
   }
 
   salvar(): void {
     if (this.form.invalid) return;
+    const alvo = this.editando();
+    if (!alvo) {
+      this.criar();
+      return;
+    }
+    const novoPerfil = this.form.getRawValue().perfil;
+    // rebaixar o proprio usuario pode tirar o acesso a esta tela
+    if (alvo.id === this.auth.usuario()?.id && novoPerfil !== alvo.perfil) {
+      this.confirm
+        .ask({
+          titulo: 'Alterar o seu próprio perfil',
+          mensagem: `Você passará a ser ${PERFIL_LABEL[novoPerfil]} e pode perder o acesso a esta tela. A mudança vale a partir do próximo login.`,
+          textoConfirmar: 'Alterar mesmo assim',
+          perigo: true,
+        })
+        .subscribe((ok) => ok && this.atualizar(alvo));
+      return;
+    }
+    this.atualizar(alvo);
+  }
+
+  private criar(): void {
+    const v = this.form.getRawValue();
     this.salvando.set(true);
-    this.api.criar(this.form.getRawValue()).subscribe({
+    this.api.criar({ nome: v.nome, login: v.login, senha: v.senha, perfil: v.perfil }).subscribe({
       next: (u) => {
         this.usuarios.update((lista) => [...lista, u]);
         this.toast.success(`Usuário ${u.nome} criado.`);
         this.salvando.set(false);
-        this.alternarForm();
+        this.fecharForm();
       },
       error: () => this.salvando.set(false),
     });
   }
+
+  private atualizar(alvo: Usuario): void {
+    const v = this.form.getRawValue();
+    this.salvando.set(true);
+    // senha fora do payload: quem troca senha e o fluxo do botao "Alterar senha"
+    this.api.atualizar(alvo.id, { nome: v.nome, perfil: v.perfil, ativo: alvo.ativo }).subscribe({
+      next: (u) => {
+        this.usuarios.update((lista) => lista.map((x) => (x.id === u.id ? u : x)));
+        this.toast.success(`Usuário ${u.nome} atualizado.`);
+        this.salvando.set(false);
+        this.fecharForm();
+      },
+      error: () => this.salvando.set(false),
+    });
+  }
+
+  /** Rola ate o card recem-aberto e foca o primeiro campo. */
+  private mostrarForm(): void {
+    const el = this.formBox()?.nativeElement;
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.querySelector('input')?.focus({ preventScroll: true });
+  }
+
+  // ---- senha
+
+  abrirTrocaSenha(u: Usuario): void {
+    this.fecharForm();
+    this.novaSenha.reset();
+    this.trocandoSenha.set(u);
+    afterNextRender(() => this.mostrarForm(), { injector: this.injector });
+  }
+
+  salvarSenha(u: Usuario): void {
+    if (this.novaSenha.invalid) return;
+    this.salvando.set(true);
+    this.api.atualizar(u.id, { nome: u.nome, perfil: u.perfil, ativo: u.ativo, senha: this.novaSenha.value }).subscribe({
+      next: () => {
+        this.toast.success(`Senha de ${u.nome} alterada.`);
+        this.salvando.set(false);
+        this.trocandoSenha.set(null);
+      },
+      error: () => this.salvando.set(false),
+    });
+  }
+
+  // ---- ativacao
 
   alternarAtivo(u: Usuario): void {
     const ativar = !u.ativo;
