@@ -148,8 +148,10 @@ export class ItemFormComponent implements OnInit {
         precoVenda: i.precoVenda,
         tipo: i.tipo,
         estoqueMinimo: i.estoqueMinimo || null,
-        custoDose: i.tipo === 'DOSE' && !i.dosesPorGarrafa ? i.custoUnitario : null,
-        dosesPorGarrafa: i.dosesPorGarrafa,
+        custoDose: i.tipo === 'DOSE' && !i.dosesPorGarrafa ? (i.custoUnitario ?? null) : null,
+        // `?? null` e obrigatorio: setValue lanca erro com undefined e o formulario abriria vazio
+        // (acontece quando o backend ainda nao conhece o campo).
+        dosesPorGarrafa: i.dosesPorGarrafa ?? null,
       });
     }
   }

@@ -83,6 +83,8 @@ JWT já emitido carrega o perfil antigo.
 - Desligar e religar um signal no mesmo ciclo (`set(false)` seguido de `set(true)`) **não** recria o bloco `@if`: o
   Angular só enxerga o valor final, então o `ngOnInit` do filho não roda de novo e o formulário fica com os dados
   antigos. Para recriar de verdade, use uma chave — `@for (chave of [abertura()]; track chave)` (ver Estoque).
+- `setValue` de um FormGroup lança erro se QUALQUER campo receber `undefined` — e o formulário fica vazio, sem
+  erro visível na tela. Campo novo que o backend ainda pode não devolver vai com `?? null` (ver `item-form`).
 - `effect` que chama métodos que escrevem signals deve usar `untracked(...)`, para não recriar dependências.
 - Classes Tailwind com `:` (ex.: `lg:grid-cols-4`) vão em `[class]="..."`, não em `[class.lg:...]`.
 - Em grids, cards e gráficos precisam de `min-w-0` para não alargar a página no celular.
