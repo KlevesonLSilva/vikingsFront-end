@@ -9,8 +9,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { ClienteApi } from '../../core/http/cadastros-api.service';
+import { ContaApi } from '../../core/http/conta-api.service';
 import { Cliente, MovimentoSaldo, TipoMovimentoSaldo } from '../../core/models/cadastros.model';
-import { METODOS_CAIXA, METODO_ICONE, METODO_LABEL, MetodoCaixa } from '../../core/models/conta.model';
+import { Conta, METODOS_CAIXA, METODO_ICONE, METODO_LABEL, MetodoCaixa } from '../../core/models/conta.model';
 import { ToastService } from '../../core/toast/toast.service';
 import { ButtonComponent, ConfirmDialogService } from '../../shared/components';
 import { MoedaInputDirective } from '../../shared/directives';
@@ -93,7 +94,8 @@ const TIPO_LABEL: Record<TipoMovimentoSaldo, string> = {
         }
         <ul class="divide-y divide-surface-border rounded-lg border border-surface-border">
           @for (m of movimentos(); track m.id) {
-            <li class="flex items-center gap-3 px-3 py-2.5 text-sm">
+            <li class="text-sm">
+             <div class="flex items-center gap-3 px-3 py-2.5">
               <mat-icon class="!h-5 !w-5 shrink-0 !text-[20px] text-zinc-400" aria-hidden="true">{{ icones[m.tipo] }}</mat-icon>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-zinc-100">
@@ -114,6 +116,46 @@ const TIPO_LABEL: Record<TipoMovimentoSaldo, string> = {
                   <mat-icon class="!h-5 !w-5 !text-[20px]">undo</mat-icon>
                 </button>
               }
+              @if (m.contaId) {
+                <button type="button" class="rounded p-1 text-zinc-400 hover:bg-brand-400/10 hover:text-brand-300"
+                  [attr.aria-expanded]="aberto() === m.id" [attr.aria-label]="'Ver consumo da conta #' + m.contaId"
+                  matTooltip="Ver o que foi consumido" (click)="alternar(m)">
+                  <mat-icon class="!h-5 !w-5 !text-[20px]">{{ aberto() === m.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+                </button>
+              }
+             </div>
+             @if (m.contaId && aberto() === m.id) {
+               <div class="border-t border-surface-border bg-surface px-3 py-2.5">
+                 @if (contas()[m.contaId]; as c) {
+                   <p class="mb-1.5 text-xs text-zinc-400">
+                     Conta #{{ c.id }}{{ c.identificacaoMesa ? ' · ' + c.identificacaoMesa : '' }}
+                     · aberta {{ quando(c.dataAbertura) }}{{ c.dataFechamento ? ' · fechada ' + quando(c.dataFechamento) : '' }}
+                   </p>
+                   <ul class="space-y-1">
+                     @for (i of c.itens; track i.id) {
+                       <li class="flex items-baseline gap-2 text-zinc-200">
+                         <span class="w-8 shrink-0 tabular-nums text-zinc-400">{{ i.quantidade }}×</span>
+                         <span class="min-w-0 flex-1 truncate">{{ i.produtoNome }}</span>
+                         <span class="shrink-0 text-xs tabular-nums text-zinc-500">{{ brl(i.valorUnitario) }}</span>
+                         <span class="w-20 shrink-0 text-right tabular-nums">{{ brl(i.subtotal) }}</span>
+                       </li>
+                     } @empty {
+                       <li class="text-zinc-500">Conta sem itens.</li>
+                     }
+                   </ul>
+                   <div class="mt-2 flex justify-between border-t border-surface-border pt-2 font-semibold text-zinc-100">
+                     <span>Total da conta</span><span class="tabular-nums">{{ brl(c.totalVenda) }}</span>
+                   </div>
+                   @for (p of c.pagamentos; track p.id) {
+                     <div class="flex justify-between text-xs text-zinc-400">
+                       <span>Pago em {{ label[p.metodo] }}</span><span class="tabular-nums">{{ brl(p.valorPago) }}</span>
+                     </div>
+                   }
+                 } @else {
+                   <mat-progress-bar mode="indeterminate" />
+                 }
+               </div>
+             }
             </li>
           } @empty {
             @if (!carregando()) {
@@ -132,6 +174,7 @@ const TIPO_LABEL: Record<TipoMovimentoSaldo, string> = {
 export class SaldoClienteDialogComponent implements OnInit {
   private readonly ref = inject<MatDialogRef<SaldoClienteDialogComponent, Cliente>>(MatDialogRef);
   private readonly api = inject(ClienteApi);
+  private readonly contaApi = inject(ContaApi);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly auth = inject(AuthService);
@@ -153,6 +196,9 @@ export class SaldoClienteDialogComponent implements OnInit {
   protected readonly cliente = signal(inject<Cliente>(MAT_DIALOG_DATA));
   protected readonly movimentos = signal<MovimentoSaldo[]>([]);
   protected readonly carregando = signal(false);
+  /** Movimento com o consumo expandido e as contas já buscadas (por id). */
+  protected readonly aberto = signal<number | null>(null);
+  protected readonly contas = signal<Record<number, Conta>>({});
   protected readonly salvando = signal(false);
   protected readonly valor = signal<number | null>(null);
   protected readonly metodo = signal<MetodoCaixa>('PIX');
@@ -198,6 +244,21 @@ export class SaldoClienteDialogComponent implements OnInit {
           this.carregarExtrato();
         });
       });
+  }
+
+  /** Abre/fecha o consumo da conta ligada ao movimento, buscando-a na primeira vez. */
+  alternar(m: MovimentoSaldo): void {
+    if (this.aberto() === m.id) {
+      this.aberto.set(null);
+      return;
+    }
+    this.aberto.set(m.id);
+    const id = m.contaId!;
+    if (this.contas()[id]) return;
+    this.contaApi.buscar(id).subscribe({
+      next: (c) => this.contas.update((map) => ({ ...map, [id]: c })),
+      error: () => this.aberto.set(null),
+    });
   }
 
   fechar(): void {
