@@ -1,19 +1,13 @@
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const BRL_DETALHADO = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-});
 
 /** R$ 1.234,56 */
 export function brl(v: number | null | undefined): string {
   return v === null || v === undefined ? '—' : BRL.format(v);
 }
 
-/** Custos unitarios com ate 4 casas (ex.: R$ 0,0825 por ml). */
+/** Custo unitario na tela: sempre 2 casas. O valor guardado tem 4 (garrafa dividida em doses), mas R$ 4,9083 so confunde. */
 export function brlUnitario(v: number | null | undefined): string {
-  return v === null || v === undefined ? '—' : BRL_DETALHADO.format(v);
+  return v === null || v === undefined ? '—' : BRL.format(v);
 }
 
 /** Eixos: R$ inteiro abaixo de 10 mil; compacto acima (R$ 12,5 mil / R$ 1,2 mi). */

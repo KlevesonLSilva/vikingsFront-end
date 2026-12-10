@@ -61,7 +61,8 @@ function agoraLocal(): string {
       subtitle="Digite o item. Se ele ainda não existir no estoque, será cadastrado automaticamente.">
       <form [formGroup]="form" (ngSubmit)="salvar()">
         <div class="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-4">
-          <mat-form-field appearance="outline" class="lg:col-span-2">
+          <!-- subscriptSizing dynamic: a dica da dose ocupa duas linhas e empurrava a data -->
+          <mat-form-field appearance="outline" class="lg:col-span-2" subscriptSizing="dynamic">
             <mat-label>Item</mat-label>
             <input matInput formControlName="nome" [matAutocomplete]="autoItem" placeholder="Ex.: Jack Daniels 1L, Coca-Cola lata" autocomplete="off" />
             <mat-autocomplete #autoItem="matAutocomplete">
@@ -74,10 +75,7 @@ function agoraLocal(): string {
             @if (itemGarrafa(); as g) {
               <mat-hint>1 garrafa = {{ g.dosesPorGarrafa }} doses · em estoque: {{ qtd(g.quantidadeAtual, 'doses') }}</mat-hint>
             } @else if (itemDose()) {
-              <mat-hint class="!text-red-300">
-                {{ itemDose()!.nome }} é vendido por dose e não controla estoque. Informe "doses por garrafa"
-                no cadastro do item para poder lançar a compra.
-              </mat-hint>
+              <mat-hint class="!text-red-300">Informe "doses por garrafa" no cadastro de {{ itemDose()!.nome }} para lançar a compra.</mat-hint>
             } @else if (itemExistente()) {
               <mat-hint>Em estoque: {{ qtd(itemExistente()!.quantidadeAtual, 'un') }} · preço {{ brl(itemExistente()!.precoVenda) }}</mat-hint>
             }
@@ -274,7 +272,7 @@ export class ComprasComponent implements OnInit {
   protected readonly colunas: DataTableColumn<LoteCompra>[] = [
     { key: 'dataCompra', header: 'Data', cell: (l) => new Date(l.dataCompra).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) },
     { key: 'insumoNome', header: 'Item' },
-    { key: 'quantidadeComprada', header: 'Quantidade', align: 'right', cell: (l) => qtd(l.quantidadeComprada, 'un') },
+    { key: 'quantidadeComprada', header: 'Quantidade', align: 'right', cell: (l) => qtd(l.quantidadeComprada, this.unidade(this.estoque.itens().find((i) => i.insumoId === l.insumoId) ?? null)) },
     { key: 'custoUnitario', header: 'Custo unitário', align: 'right', cell: (l) => brlUnitario(l.custoUnitario) },
     { key: 'custoTotal', header: 'Total', align: 'right', cell: (l) => brl(l.custoTotal) },
   ];
