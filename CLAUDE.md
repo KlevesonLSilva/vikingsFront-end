@@ -46,7 +46,11 @@ JWT já emitido carrega o perfil antigo.
 
 ### Estoque, compras e PDV (estado em signals)
 - **Estoque é o cadastro único do que se vende**: `ItemApi` → `/api/itens`, com itens `UNIDADE` (controla estoque) ou
-  `DOSE` (venda livre). As antigas rotas `/produtos`, `/insumos` e `/lotes-compra` redirecionam para Estoque/Compras.
+  `DOSE` (venda livre). Uma `DOSE` que preenche **`dosesPorGarrafa`** passa a contar estoque **em doses**: a tela de
+  Compras troca os rótulos para "Garrafas compradas"/"Preço da garrafa" e mostra o custo por dose previsto, e o Estoque
+  exibe quantidade, mínimo e valor como nos itens por unidade (badge "Sem doses · repor" no lugar de "Zerado", porque a
+  venda não trava). `temEstoque(i)` = `tipo === 'UNIDADE' || !!i.dosesPorGarrafa` é o teste usado nessas telas.
+  As antigas rotas `/produtos`, `/insumos` e `/lotes-compra` redirecionam para Estoque/Compras.
 - `core/estoque/EstoqueAlertaService` guarda a lista global de itens: é iniciado pelo `ShellComponent`, alimenta o
   alerta de estoque baixo no cabeçalho e é a fonte de dados das telas Estoque, Compras e Relatórios. Chame `carregar()`
   depois de qualquer operação que mude estoque.

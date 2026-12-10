@@ -27,8 +27,13 @@ import { ItemFormComponent } from './item-form.component';
 type Filtro = 'todos' | 'unidade' | 'dose' | 'baixo' | 'zerado';
 type Situacao = 'zerado' | 'baixo' | 'ok' | 'livre';
 
+/** Dose que informou doses por garrafa: conta estoque em doses (mas a venda nunca trava). */
+function temEstoque(i: Item): boolean {
+  return i.tipo === 'UNIDADE' || !!i.dosesPorGarrafa;
+}
+
 function situacao(i: Item): Situacao {
-  if (i.tipo === 'DOSE') return 'livre';
+  if (!temEstoque(i)) return 'livre';
   if ((i.quantidadeAtual ?? 0) <= 0) return 'zerado';
   return i.abaixoDoMinimo ? 'baixo' : 'ok';
 }
@@ -78,7 +83,7 @@ function situacao(i: Item): Situacao {
       <app-stat-card label="Abaixo do mínimo" [value]="contagem().baixo" icon="warning" [hint]="contagem().baixo ? 'Repor em breve' : 'Tudo em ordem'" />
       <app-stat-card label="Zerados" [value]="contagem().zerado" icon="block" [hint]="contagem().zerado ? 'Vendas bloqueadas' : 'Nenhum zerado'" />
       @if (gestor()) {
-        <app-stat-card label="Valor em estoque" [value]="brl(valorTotal())" icon="savings" hint="Itens por unidade, pelo custo da última compra" />
+        <app-stat-card label="Valor em estoque" [value]="brl(valorTotal())" icon="savings" hint="Pelo custo da última compra" />
       }
     </div>
 
@@ -104,26 +109,32 @@ function situacao(i: Item): Situacao {
     </ng-template>
 
     <ng-template #qtdTpl let-i>
-      @if (i.tipo === 'DOSE') {
-        <span class="text-zinc-500">—</span>
-      } @else {
+      @if (temEstoqueDe(i)) {
         <span class="font-semibold tabular-nums" [class]="situacaoDe(i) === 'zerado' ? 'text-red-300' : situacaoDe(i) === 'baixo' ? 'text-brand-300' : 'text-zinc-50'">
-          {{ qtd(i.quantidadeAtual, 'un') }}
+          {{ qtd(i.quantidadeAtual, unidadeDe(i)) }}
         </span>
+      } @else {
+        <span class="text-zinc-500">—</span>
       }
     </ng-template>
 
     <ng-template #situacaoTpl let-i>
       @switch (situacaoDe(i)) {
         @case ('livre') { <app-badge tone="info" icon="local_bar">Dose · venda livre</app-badge> }
-        @case ('zerado') { <app-badge tone="danger" icon="block">Zerado</app-badge> }
+        @case ('zerado') {
+          @if (i.dosesPorGarrafa) {
+            <app-badge tone="warning" icon="local_bar">Sem doses · repor</app-badge>
+          } @else {
+            <app-badge tone="danger" icon="block">Zerado</app-badge>
+          }
+        }
         @case ('baixo') { <app-badge tone="warning" icon="warning">Abaixo do mínimo</app-badge> }
         @default { <app-badge tone="success" icon="check_circle">Em estoque</app-badge> }
       }
     </ng-template>
 
     <ng-template #acoesTpl let-i>
-      @if (i.tipo === 'UNIDADE') {
+      @if (temEstoqueDe(i)) {
         <app-button variant="ghost" size="sm" icon="add_shopping_cart" [ariaLabel]="'Comprar ' + i.nome" matTooltip="Registrar compra" (click)="irParaCompras(i)" />
         <app-button variant="ghost" size="sm" icon="tune" [ariaLabel]="'Ajustar estoque de ' + i.nome" matTooltip="Ajuste manual" (click)="ajustar(i)" />
       }
@@ -148,6 +159,8 @@ export class EstoqueComponent implements OnInit {
   protected readonly brl = brl;
   protected readonly qtd = qtd;
   protected readonly situacaoDe = situacao;
+  protected readonly temEstoqueDe = temEstoque;
+  protected unidadeDe(i: Item): string { return i.dosesPorGarrafa ? 'doses' : 'un'; }
   protected readonly gestor = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE'));
   protected readonly busca = signal('');
   protected readonly filtroAtual = signal<Filtro>('todos');
@@ -181,7 +194,7 @@ export class EstoqueComponent implements OnInit {
   protected readonly valorTotal = computed(() =>
     this.estoque
       .itens()
-      .filter((i) => i.tipo === 'UNIDADE')
+      .filter(temEstoque)
       .reduce((s, i) => s + Math.max(0, i.quantidadeAtual ?? 0) * (i.custoUnitario ?? 0), 0),
   );
 
@@ -216,7 +229,7 @@ export class EstoqueComponent implements OnInit {
       { key: 'nome', header: 'Item', template: this.nomeTpl() },
       { key: 'precoVenda', header: 'Preço', align: 'right', cell: (i) => brl(i.precoVenda) },
       { key: 'quantidadeAtual', header: 'Estoque', align: 'right', template: this.qtdTpl() },
-      { key: 'estoqueMinimo', header: 'Mínimo', align: 'right', cell: (i) => (i.tipo === 'UNIDADE' && (i.estoqueMinimo ?? 0) > 0 ? qtd(i.estoqueMinimo, 'un') : '—') },
+      { key: 'estoqueMinimo', header: 'Mínimo', align: 'right', cell: (i) => (temEstoque(i) && (i.estoqueMinimo ?? 0) > 0 ? qtd(i.estoqueMinimo, this.unidadeDe(i)) : '—') },
       { key: 'situacao', header: 'Situação', template: this.situacaoTpl() },
     ];
     if (this.gestor()) {
@@ -225,13 +238,13 @@ export class EstoqueComponent implements OnInit {
           key: 'custoUnitario',
           header: 'Custo',
           align: 'right',
-          cell: (i) => (i.custoUnitario === null ? (i.tipo === 'UNIDADE' ? 'Sem compras' : '—') : `${brlUnitario(i.custoUnitario)}/${i.tipo === 'DOSE' ? 'dose' : 'un'}`),
+          cell: (i) => (i.custoUnitario === null ? (temEstoque(i) ? 'Sem compras' : '—') : `${brlUnitario(i.custoUnitario)}/${i.tipo === 'DOSE' ? 'dose' : 'un'}`),
         },
         {
           key: 'valor',
           header: 'Valor em estoque',
           align: 'right',
-          cell: (i) => (i.tipo === 'DOSE' || i.custoUnitario === null ? '—' : brl(Math.max(0, i.quantidadeAtual ?? 0) * i.custoUnitario)),
+          cell: (i) => (!temEstoque(i) || i.custoUnitario === null ? '—' : brl(Math.max(0, i.quantidadeAtual ?? 0) * i.custoUnitario)),
         },
       );
     }
@@ -277,7 +290,7 @@ export class EstoqueComponent implements OnInit {
       .ask({
         titulo: 'Excluir item',
         mensagem:
-          i.tipo === 'UNIDADE'
+          temEstoque(i)
             ? `Excluir ${i.nome}? O estoque e o histórico de compras deste item também serão removidos.`
             : `Excluir ${i.nome}?`,
         textoConfirmar: 'Excluir',

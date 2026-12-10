@@ -67,26 +67,31 @@ function agoraLocal(): string {
             <mat-autocomplete #autoItem="matAutocomplete">
               @for (i of sugestoes(); track i.id) {
                 <mat-option [value]="i.nome">
-                  {{ i.nome }} <span class="text-xs text-zinc-500">· {{ qtd(i.quantidadeAtual, 'un') }} em estoque</span>
+                  {{ i.nome }} <span class="text-xs text-zinc-500">· {{ qtd(i.quantidadeAtual, unidade(i)) }} em estoque</span>
                 </mat-option>
               }
             </mat-autocomplete>
-            @if (itemDose(); as d) {
-              <mat-hint class="!text-red-300">{{ d.nome }} é vendido por dose (venda livre) e não controla estoque.</mat-hint>
+            @if (itemGarrafa(); as g) {
+              <mat-hint>1 garrafa = {{ g.dosesPorGarrafa }} doses · em estoque: {{ qtd(g.quantidadeAtual, 'doses') }}</mat-hint>
+            } @else if (itemDose()) {
+              <mat-hint class="!text-red-300">
+                {{ itemDose()!.nome }} é vendido por dose e não controla estoque. Informe "doses por garrafa"
+                no cadastro do item para poder lançar a compra.
+              </mat-hint>
             } @else if (itemExistente()) {
               <mat-hint>Em estoque: {{ qtd(itemExistente()!.quantidadeAtual, 'un') }} · preço {{ brl(itemExistente()!.precoVenda) }}</mat-hint>
             }
           </mat-form-field>
           <mat-form-field appearance="outline">
-            <mat-label>Quantidade comprada</mat-label>
+            <mat-label>{{ itemGarrafa() ? 'Garrafas compradas' : 'Quantidade comprada' }}</mat-label>
             <input matInput type="number" min="1" step="1" formControlName="quantidade" />
-            <span matTextSuffix>un</span>
+            <span matTextSuffix>{{ itemGarrafa() ? 'garrafas' : 'un' }}</span>
           </mat-form-field>
           <mat-form-field appearance="outline" floatLabel="always">
-            <mat-label>Custo por unidade</mat-label>
+            <mat-label>{{ itemGarrafa() ? 'Preço da garrafa' : 'Custo por unidade' }}</mat-label>
             <span matTextPrefix>R$&nbsp;</span>
             <input matInput appMoeda placeholder="0,00" formControlName="custoUnitario" />
-            <mat-hint>Total: {{ brl(totalPrevisto()) }}</mat-hint>
+            <mat-hint>{{ dicaCusto() }}</mat-hint>
           </mat-form-field>
         </div>
 
@@ -207,7 +212,10 @@ export class ComprasComponent implements OnInit {
 
   protected readonly valores = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
 
-  protected readonly itensUnidade = computed(() => this.estoque.itens().filter((i) => i.tipo === 'UNIDADE'));
+  /** Aceitam compra: por unidade, ou dose que informou quantas doses a garrafa rende. */
+  protected readonly itensCompraveis = computed(() =>
+    this.estoque.itens().filter((i) => i.tipo === 'UNIDADE' || !!i.dosesPorGarrafa),
+  );
   protected readonly categorias = computed(() => [...new Set(this.estoque.itens().map((i) => i.categoria))].sort());
 
   /** Item com exatamente o nome digitado (sem diferenciar maiusculas/acentos). */
@@ -215,16 +223,46 @@ export class ComprasComponent implements OnInit {
     const t = normalizar((this.valores().nome ?? '').trim());
     return t ? (this.estoque.itens().find((i) => normalizar(i.nome) === t) ?? null) : null;
   });
-  protected readonly itemExistente = computed(() => (this.itemDigitado()?.tipo === 'UNIDADE' ? this.itemDigitado() : null));
-  protected readonly itemDose = computed(() => (this.itemDigitado()?.tipo === 'DOSE' ? this.itemDigitado() : null));
+  protected readonly itemExistente = computed(() => {
+    const i = this.itemDigitado();
+    return i && (i.tipo === 'UNIDADE' || i.dosesPorGarrafa) ? i : null;
+  });
+  /** Dose com garrafa: compra-se em garrafas e o backend converte para doses. */
+  protected readonly itemGarrafa = computed(() => {
+    const i = this.itemDigitado();
+    return i?.tipo === 'DOSE' && i.dosesPorGarrafa ? i : null;
+  });
+  /** Dose sem "doses por garrafa": continua sem estoque, logo sem compra. */
+  protected readonly itemDose = computed(() => {
+    const i = this.itemDigitado();
+    return i?.tipo === 'DOSE' && !i.dosesPorGarrafa ? i : null;
+  });
   protected readonly itemNovo = computed(() => !!(this.valores().nome ?? '').trim() && !this.itemDigitado());
 
   protected readonly sugestoes = computed(() => {
     const t = normalizar(this.valores().nome ?? '');
-    return this.itensUnidade().filter((i) => normalizar(i.nome).includes(t)).slice(0, 8);
+    return this.itensCompraveis().filter((i) => normalizar(i.nome).includes(t)).slice(0, 8);
   });
 
   protected readonly totalPrevisto = computed(() => (this.valores().quantidade ?? 0) * (this.valores().custoUnitario ?? 0));
+
+  /** Compra de dose: quanto cada dose vai custar (preço da garrafa dividido pelas doses). */
+  private readonly custoPorDose = computed(() => {
+    const g = this.itemGarrafa();
+    const preco = this.valores().custoUnitario;
+    return g?.dosesPorGarrafa && preco ? preco / g.dosesPorGarrafa : null;
+  });
+
+  protected readonly dicaCusto = computed(() => {
+    const total = `Total: ${brl(this.totalPrevisto())}`;
+    const porDose = this.custoPorDose();
+    return porDose === null ? total : `${total} · ${brlUnitario(porDose)} por dose`;
+  });
+
+  /** Doses, quando o item é vendido em dose; senão unidades. */
+  protected unidade(i: Item | null): string {
+    return i?.dosesPorGarrafa ? 'doses' : 'un';
+  }
 
   protected readonly podeSalvar = computed(() => {
     this.valores();
@@ -300,7 +338,8 @@ export class ComprasComponent implements OnInit {
       .subscribe({
         next: (r) => {
           if (r.itemCriado) this.toast.info(`${r.item.nome} foi cadastrado no estoque.`, 'Item novo');
-          this.toast.success(`Compra registrada: +${qtd(r.lote.quantidadeComprada, 'un')} de ${r.item.nome} (agora ${qtd(r.item.quantidadeAtual, 'un')}).`);
+          const un = this.unidade(r.item);
+          this.toast.success(`Compra registrada: +${qtd(r.lote.quantidadeComprada, un)} de ${r.item.nome} (agora ${qtd(r.item.quantidadeAtual, un)}).`);
           this.salvando.set(false);
           this.form.reset({ nome: '', quantidade: null, custoUnitario: null, dataCompra: agoraLocal(), precoVenda: null, categoria: '', estoqueMinimo: null });
           this.estoque.carregar();

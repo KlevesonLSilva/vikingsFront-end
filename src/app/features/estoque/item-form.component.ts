@@ -69,12 +69,28 @@ import { normalizar, qtd } from '../../shared/utils/format';
               <mat-hint>Avisa quando chegar nesta quantidade</mat-hint>
             </mat-form-field>
           } @else {
-            <mat-form-field appearance="outline" floatLabel="always">
-              <mat-label>Custo por dose (opcional)</mat-label>
-              <span matTextPrefix>R$&nbsp;</span>
-              <input matInput appMoeda placeholder="0,00" formControlName="custoDose" />
-              <mat-hint>Usado no cálculo do lucro</mat-hint>
+            <mat-form-field appearance="outline">
+              <mat-label>Doses por garrafa</mat-label>
+              <input matInput type="number" min="1" step="1" formControlName="dosesPorGarrafa" placeholder="Ex.: 15" />
+              <span matTextSuffix>doses</span>
+              <mat-hint>Preencha para lançar a compra da garrafa e calcular o custo sozinho</mat-hint>
             </mat-form-field>
+
+            @if (controlaGarrafa()) {
+              <mat-form-field appearance="outline">
+                <mat-label>Estoque mínimo</mat-label>
+                <input matInput type="number" min="0" step="1" formControlName="estoqueMinimo" placeholder="0" />
+                <span matTextSuffix>doses</span>
+                <mat-hint>Avisa quando restarem estas doses</mat-hint>
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline" floatLabel="always">
+                <mat-label>Custo por dose (opcional)</mat-label>
+                <span matTextPrefix>R$&nbsp;</span>
+                <input matInput appMoeda placeholder="0,00" formControlName="custoDose" />
+                <mat-hint>Sem doses por garrafa, o custo é digitado à mão</mat-hint>
+              </mat-form-field>
+            }
           }
         </div>
 
@@ -101,7 +117,7 @@ export class ItemFormComponent implements OnInit {
   protected readonly salvando = signal(false);
   protected readonly tipos: { valor: TipoItem; titulo: string; descricao: string; icone: string }[] = [
     { valor: 'UNIDADE', titulo: 'Por unidade (controla estoque)', descricao: 'Lata, long neck, garrafa fechada. A compra soma e a venda baixa.', icone: 'inventory_2' },
-    { valor: 'DOSE', titulo: 'Por dose (venda livre)', descricao: 'Sem quantidade em estoque: sempre pode vender.', icone: 'local_bar' },
+    { valor: 'DOSE', titulo: 'Por dose (venda livre)', descricao: 'Compra-se a garrafa e vende-se a dose. A venda nunca é bloqueada.', icone: 'local_bar' },
   ];
 
   protected readonly form = this.fb.group({
@@ -111,10 +127,13 @@ export class ItemFormComponent implements OnInit {
     tipo: this.fb.control<TipoItem>('UNIDADE'),
     estoqueMinimo: this.fb.control<number | null>(null, Validators.min(0)),
     custoDose: this.fb.control<number | null>(null, Validators.min(0)),
+    dosesPorGarrafa: this.fb.control<number | null>(null, [Validators.min(1), Validators.max(999)]),
   });
 
   private readonly valores = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
   protected readonly tipo = computed(() => this.valores().tipo ?? 'UNIDADE');
+  /** Dose com "doses por garrafa": passa a contar estoque em doses e a aceitar compras. */
+  protected readonly controlaGarrafa = computed(() => !!this.valores().dosesPorGarrafa);
   protected readonly categoriasFiltradas = computed(() => {
     const t = normalizar(this.valores().categoria);
     return this.categorias().filter((c) => normalizar(c).includes(t));
@@ -129,7 +148,8 @@ export class ItemFormComponent implements OnInit {
         precoVenda: i.precoVenda,
         tipo: i.tipo,
         estoqueMinimo: i.estoqueMinimo || null,
-        custoDose: i.tipo === 'DOSE' ? i.custoUnitario : null,
+        custoDose: i.tipo === 'DOSE' && !i.dosesPorGarrafa ? i.custoUnitario : null,
+        dosesPorGarrafa: i.dosesPorGarrafa,
       });
     }
   }
@@ -143,7 +163,9 @@ export class ItemFormComponent implements OnInit {
       this.confirm
         .ask({
           titulo: 'Mudar para venda por dose?',
-          mensagem: `${atual.nome} tem ${qtd(atual.quantidadeAtual, 'un')} em estoque. Como dose, as vendas deixam de baixar o estoque e nunca serão bloqueadas.`,
+          mensagem: v.dosesPorGarrafa
+            ? `${atual.nome} tem ${qtd(atual.quantidadeAtual, 'un')} em estoque, que passarão a contar como doses. As vendas continuam baixando o estoque, mas nunca serão bloqueadas.`
+            : `${atual.nome} tem ${qtd(atual.quantidadeAtual, 'un')} em estoque. Como dose, as vendas deixam de baixar o estoque e nunca serão bloqueadas.`,
           textoConfirmar: 'Mudar para dose',
           perigo: true,
         })
@@ -161,8 +183,9 @@ export class ItemFormComponent implements OnInit {
       categoria: v.categoria || null,
       precoVenda: v.precoVenda!,
       tipo: v.tipo,
-      estoqueMinimo: v.tipo === 'UNIDADE' ? v.estoqueMinimo : null,
-      custoDose: v.tipo === 'DOSE' ? v.custoDose : null,
+      estoqueMinimo: v.tipo === 'UNIDADE' || v.dosesPorGarrafa ? v.estoqueMinimo : null,
+      custoDose: v.tipo === 'DOSE' && !v.dosesPorGarrafa ? v.custoDose : null,
+      dosesPorGarrafa: v.tipo === 'DOSE' ? v.dosesPorGarrafa : null,
     };
     this.salvando.set(true);
     (atual ? this.api.atualizar(atual.id, req) : this.api.criar(req)).subscribe({

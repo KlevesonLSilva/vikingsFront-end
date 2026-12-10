@@ -18,6 +18,8 @@ export interface Item {
   custoUnitario: number | null;
   /** Unidades vendáveis; null = venda livre. */
   disponivel: number | null;
+  /** DOSE que controla estoque: doses que uma garrafa rende. null = dose sem estoque. */
+  dosesPorGarrafa: number | null;
 }
 
 export interface ItemRequest {
@@ -27,9 +29,14 @@ export interface ItemRequest {
   tipo: TipoItem;
   estoqueMinimo?: number | null;
   custoDose?: number | null;
+  dosesPorGarrafa?: number | null;
 }
 
-/** Informe itemId OU nome; nome inexistente cadastra o item (precoVenda obrigatório). */
+/**
+ * Informe itemId OU nome; nome inexistente cadastra o item (precoVenda obrigatório).
+ * Em item de dose com controle de estoque, `quantidade` são GARRAFAS e `custoUnitario`
+ * é o preço da garrafa — o backend converte para doses.
+ */
 export interface CompraRequest {
   itemId?: number | null;
   nome?: string | null;
