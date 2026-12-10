@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, TemplateRef, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, TemplateRef, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableModule } from '@angular/material/table';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatIconModule } from '@angular/material/icon';
@@ -22,7 +23,7 @@ export interface DataTableColumn<T> {
 @Component({
   selector: 'app-data-table',
   standalone: true,
-  imports: [MatTableModule, MatProgressBarModule, MatIconModule, NgTemplateOutlet],
+  imports: [MatPaginatorModule, MatTableModule,MatProgressBarModule, MatIconModule, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -67,6 +68,12 @@ export interface DataTableColumn<T> {
           <p>{{ emptyMessage() }}</p>
         </div>
       }
+
+      @if (total() !== null) {
+        <mat-paginator class="border-t border-surface-border !bg-transparent" [length]="total()!" [pageIndex]="pageIndex()"
+          [pageSize]="pageSize()" [pageSizeOptions]="tamanhos" [showFirstLastButtons]="true"
+          aria-label="Paginação da tabela" (page)="paginar.emit($event)" />
+      }
     </div>
   `,
 })
@@ -76,6 +83,16 @@ export class DataTableComponent<T> {
   readonly actions = input<TemplateRef<{ $implicit: T }>>();
   readonly loading = input(false);
   readonly emptyMessage = input('Nenhum registro encontrado.');
+
+  /**
+   * Paginação no servidor: informe o total de registros para exibir o paginador; [data] é só a página
+   * atual. Ver EstadoPagina (shared/utils/paginacao.ts).
+   */
+  readonly total = input<number | null>(null);
+  readonly pageIndex = input(0);
+  readonly pageSize = input(10);
+  readonly paginar = output<PageEvent>();
+  protected readonly tamanhos = [10, 20, 50, 100];
 
   protected readonly colunasVisiveis = computed(() => {
     const keys = this.columns().map((c) => c.key);

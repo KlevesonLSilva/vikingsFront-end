@@ -8,6 +8,8 @@ import localePt from '@angular/common/locales/pt';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/http/auth.interceptor';
 import { errorInterceptor } from './core/http/error.interceptor';
+import { MatPaginatorIntl } from '@angular/material/paginator';
+import { PaginatorIntlPt } from './core/http/paginator-intl';
 
 registerLocaleData(localePt);
 
@@ -18,5 +20,6 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
     provideAnimationsAsync(),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
+    { provide: MatPaginatorIntl, useClass: PaginatorIntlPt },
   ],
 };

@@ -29,6 +29,7 @@ import {
   DataTableComponent,
   PageHeaderComponent,
 } from '../../shared/components';
+import { EstadoPagina } from '../../shared/utils/paginacao';
 import { UsuarioApiService } from './usuario-api.service';
 
 @Component({
@@ -115,10 +116,9 @@ import { UsuarioApiService } from './usuario-api.service';
     </div>
 
     <app-data-table
-      [data]="usuarios()"
+      [data]="pag.itens()" [loading]="pag.carregando()" [total]="pag.total()" [pageIndex]="pag.pagina()" [pageSize]="pag.tamanho()" (paginar)="pag.mudar($event)"
       [columns]="colunas()"
       [actions]="acoesTpl"
-      [loading]="carregando()"
       emptyMessage="Nenhum usuário cadastrado."
     />
 
@@ -170,8 +170,8 @@ export class UsuariosComponent implements OnInit {
   protected readonly perfis: Perfil[] = ['ROLE_ADMIN', 'ROLE_GERENTE', 'ROLE_CAIXA', 'ROLE_GARCOM'];
   protected readonly perfilLabel = PERFIL_LABEL;
 
-  protected readonly usuarios = signal<Usuario[]>([]);
-  protected readonly carregando = signal(false);
+  /** Tabela paginada no servidor. */
+  protected readonly pag = new EstadoPagina<Usuario>((page, size) => this.api.pagina(page, size));
   protected readonly salvando = signal(false);
   protected readonly formAberto = signal(false);
   /** null = cadastro de um novo usuario. */
@@ -198,18 +198,7 @@ export class UsuariosComponent implements OnInit {
   protected readonly novaSenha = this.fb.control('', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]);
 
   ngOnInit(): void {
-    this.carregar();
-  }
-
-  carregar(): void {
-    this.carregando.set(true);
-    this.api.listar().subscribe({
-      next: (lista) => {
-        this.usuarios.set(lista);
-        this.carregando.set(false);
-      },
-      error: () => this.carregando.set(false),
-    });
+    this.pag.carregar();
   }
 
   // ---- cadastro e edicao
@@ -270,7 +259,7 @@ export class UsuariosComponent implements OnInit {
     this.salvando.set(true);
     this.api.criar({ nome: v.nome, login: v.login, senha: v.senha, perfil: v.perfil }).subscribe({
       next: (u) => {
-        this.usuarios.update((lista) => [...lista, u]);
+        this.pag.carregar();
         this.toast.success(`Usuário ${u.nome} criado.`);
         this.salvando.set(false);
         this.fecharForm();
@@ -285,7 +274,7 @@ export class UsuariosComponent implements OnInit {
     // senha fora do payload: quem troca senha e o fluxo do botao "Alterar senha"
     this.api.atualizar(alvo.id, { nome: v.nome, perfil: v.perfil, ativo: alvo.ativo }).subscribe({
       next: (u) => {
-        this.usuarios.update((lista) => lista.map((x) => (x.id === u.id ? u : x)));
+        this.pag.carregar();
         this.toast.success(`Usuário ${u.nome} atualizado.`);
         this.salvando.set(false);
         this.fecharForm();
@@ -339,8 +328,8 @@ export class UsuariosComponent implements OnInit {
       })
       .subscribe((ok) => {
         if (!ok) return;
-        this.api.atualizar(u.id, { nome: u.nome, perfil: u.perfil, ativo: ativar }).subscribe((atualizado) => {
-          this.usuarios.update((lista) => lista.map((x) => (x.id === atualizado.id ? atualizado : x)));
+        this.api.atualizar(u.id, { nome: u.nome, perfil: u.perfil, ativo: ativar }).subscribe(() => {
+          this.pag.carregar();
           this.toast.success(`Usuário ${ativar ? 'reativado' : 'desativado'}.`);
         });
       });

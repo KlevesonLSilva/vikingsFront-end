@@ -9,7 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { EstoqueAlertaService } from '../../core/estoque/estoque-alerta.service';
-import { LoteCompraApi } from '../../core/http/cadastros-api.service';
+import { LoteCompraApi, ResumoCompras } from '../../core/http/cadastros-api.service';
 import { ItemApi } from '../../core/http/item-api.service';
 import { LoteCompra } from '../../core/models/cadastros.model';
 import { Item } from '../../core/models/item.model';
@@ -26,6 +26,7 @@ import {
 import { MoedaInputDirective } from '../../shared/directives';
 import { PeriodoFiltro, PresetPeriodo, calcularPeriodo, rotuloPeriodo } from '../../shared/utils/periodo';
 import { brl, brlUnitario, normalizar, qtd } from '../../shared/utils/format';
+import { EstadoPagina } from '../../shared/utils/paginacao';
 
 /** yyyy-MM-ddTHH:mm no fuso local (para input datetime-local). */
 function agoraLocal(): string {
@@ -141,7 +142,7 @@ function agoraLocal(): string {
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
       <mat-form-field appearance="outline" class="w-full sm:w-72" subscriptSizing="dynamic">
         <mat-label>Filtrar por item</mat-label>
-        <mat-select [value]="filtroInsumo()" (valueChange)="filtroInsumo.set($event)">
+        <mat-select [value]="filtroInsumo()" (valueChange)="mudarItem($event)">
           <mat-option [value]="null">Todos os itens</mat-option>
           @for (i of itensDoHistorico(); track i.insumoId) {
             <mat-option [value]="i.insumoId">{{ i.nome }}</mat-option>
@@ -149,12 +150,12 @@ function agoraLocal(): string {
         </mat-select>
       </mat-form-field>
       <p class="text-sm text-zinc-400">
-        {{ rotulo() }} · {{ lotesFiltrados().length }} compra(s) ·
-        Total <strong class="tabular-nums text-zinc-100">{{ brl(totalFiltrado()) }}</strong>
+        {{ rotulo() }} · {{ resumo().quantidade }} compra(s) ·
+        Total <strong class="tabular-nums text-zinc-100">{{ brl(resumo().total) }}</strong>
       </p>
     </div>
 
-    <app-data-table [data]="lotesFiltrados()" [columns]="colunas" [actions]="acoesTpl" [loading]="carregando()"
+    <app-data-table [data]="pag.itens()" [loading]="pag.carregando()" [total]="pag.total()" [pageIndex]="pag.pagina()" [pageSize]="pag.tamanho()" (paginar)="pag.mudar($event)" [columns]="colunas" [actions]="acoesTpl"
       emptyMessage="Nenhuma compra neste período." />
 
     <ng-template #acoesTpl let-l>
@@ -176,8 +177,13 @@ export class ComprasComponent implements OnInit {
   protected readonly brl = brl;
   protected readonly qtd = qtd;
   protected readonly agora = agoraLocal();
-  protected readonly lotes = signal<LoteCompra[]>([]);
-  protected readonly carregando = signal(false);
+  /** Histórico paginado no servidor, já filtrado por período e item. */
+  protected readonly pag = new EstadoPagina<LoteCompra>((page, size) => {
+    const { de, ate } = this.periodo();
+    return this.loteApi.pagina({ page, size, de, ate, insumoId: this.filtroInsumo() });
+  });
+  /** Totais do filtro e itens do período: vêm do servidor porque a tabela só tem uma página. */
+  protected readonly resumo = signal<ResumoCompras>({ quantidade: 0, total: 0, itens: [] });
   protected readonly salvando = signal(false);
   protected readonly filtroInsumo = signal<number | null>(null);
   /** Definido no ngOnInit: "Tudo" quando vem da tela de Estoque (historico do item), senao 30 dias. */
@@ -186,17 +192,7 @@ export class ComprasComponent implements OnInit {
   protected readonly rotulo = computed(() => rotuloPeriodo(this.periodo()));
 
   /** Itens que aparecem no historico do periodo (inclui itens que viraram dose ou foram renomeados). */
-  protected readonly itensDoHistorico = computed(() => {
-    const mapa = new Map<number, string>();
-    for (const l of this.lotes()) if (!mapa.has(l.insumoId)) mapa.set(l.insumoId, l.insumoNome);
-    return [...mapa.entries()].map(([insumoId, nome]) => ({ insumoId, nome })).sort((a, b) => a.nome.localeCompare(b.nome));
-  });
-
-  protected readonly lotesFiltrados = computed(() => {
-    const id = this.filtroInsumo();
-    return id === null ? this.lotes() : this.lotes().filter((l) => l.insumoId === id);
-  });
-  protected readonly totalFiltrado = computed(() => this.lotesFiltrados().reduce((s, l) => s + l.custoTotal, 0));
+  protected readonly itensDoHistorico = computed(() => this.resumo().itens);
 
   protected readonly form = this.fb.group({
     nome: ['', [Validators.required, Validators.maxLength(120)]],
@@ -302,19 +298,24 @@ export class ComprasComponent implements OnInit {
     this.carregar();
   }
 
+  mudarItem(insumoId: number | null): void {
+    this.filtroInsumo.set(insumoId);
+    this.carregar();
+  }
+
+  /** Recarrega o resumo e volta para a primeira página (período, item ou dados mudaram). */
   carregar(): void {
     const { de, ate } = this.periodo();
-    this.carregando.set(true);
-    this.loteApi.listar({ de, ate }).subscribe({
-      next: (l) => {
-        this.lotes.set(l);
-        // item selecionado sem compras no novo periodo: volta para "todos"
-        const id = this.filtroInsumo();
-        if (id !== null && !l.some((x) => x.insumoId === id)) this.filtroInsumo.set(null);
-        this.carregando.set(false);
-      },
-      error: () => this.carregando.set(false),
+    const id = this.filtroInsumo();
+    this.loteApi.resumo({ de, ate, insumoId: id }).subscribe((r) => {
+      // item selecionado sem compras no novo periodo: volta para "todos"
+      if (id !== null && !r.itens.some((x) => x.insumoId === id)) {
+        if (this.filtroInsumo() === id) this.mudarItem(null);
+        return;
+      }
+      this.resumo.set(r);
     });
+    this.pag.primeira();
   }
 
   salvar(): void {

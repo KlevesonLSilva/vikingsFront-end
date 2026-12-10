@@ -36,6 +36,17 @@ npx ng build       # build de produção — é a verificação usada (tipagem d
 desligar estados de carregamento. Para tratar um erro manualmente, envie `context: new HttpContext().set(SILENCIAR_ERRO, true)`.
 Clientes REST de cadastro estendem `core/http/crud-api.ts`.
 
+### Tabelas paginadas no servidor
+Toda `app-data-table` de tela é paginada pelo backend (`GET .../pagina`, `Pageable`). A tela cria um
+`EstadoPagina<T>` (`shared/utils/paginacao.ts`) com a função que busca uma página lendo os próprios filtros, e liga
+`[data]="pag.itens()" [loading]="pag.carregando()" [total]="pag.total()" [pageIndex]="pag.pagina()"
+[pageSize]="pag.tamanho()" (paginar)="pag.mudar($event)"`. Informar `[total]` é o que faz o paginador aparecer.
+- Depois de salvar/excluir chame `pag.carregar()`; quando um filtro muda, `pag.primeira()`. Não altere a lista local.
+- Busca e filtros vão como parâmetros (o servidor filtra): campos de busca usam `toObservable(busca)` com
+  `skip(1), debounceTime(300)` (ver Membros e Estoque).
+- Totais e opções que dependiam da lista inteira vêm de endpoint próprio (`LoteCompraApi.resumo` em Compras).
+- `CrudApi.listar()` (lista completa) continua para seletores, catálogo do PDV, `EstoqueAlertaService` e gráficos.
+
 ### Formulários das telas de lista
 Estoque, Membros e Usuários editam num card no topo da página, não em diálogo. Como a linha clicada quase sempre está
 fora da vista, `abrirForm()` termina com `afterNextRender(() => this.mostrarForm(), { injector })`, que rola até o card
@@ -68,6 +79,10 @@ JWT já emitido carrega o perfil antigo.
   a forma `SALDO` aparece no painel de pagamento só em conta de membro (limite = menor entre restante e
   `conta.clienteSaldo`) e na venda direta com escolha do membro. `MetodoCaixa` (= sem SALDO) tipa recargas e os
   recebimentos dos relatórios.
+- **Horários dos lançamentos**: `ItemConta.lancamentos` (horário, quantidade, usuário; tipo `LANCAMENTO|ESTORNO|PERDA`)
+  é exibido por `shared/components/lancamentos-item` — na comanda do PDV abre ao tocar no nome do item (um por vez,
+  signal `historico`) e no extrato do saldo aparece sob cada item da conta expandida. Chega vazio na listagem de contas
+  e em itens antigos, então o template sempre testa `i.lancamentos?.length`.
 - Campos de custo chegam `null` para perfis não gestores; a UI esconde colunas de custo com `auth.temPerfil(...)`.
 
 ### Estilo e gráficos

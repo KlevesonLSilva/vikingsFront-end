@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, TemplateRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -20,7 +22,8 @@ import {
   SearchInputComponent,
   StatCardComponent,
 } from '../../shared/components';
-import { brl, brlUnitario, normalizar, qtd } from '../../shared/utils/format';
+import { brl, brlUnitario, qtd } from '../../shared/utils/format';
+import { EstadoPagina } from '../../shared/utils/paginacao';
 import { AjusteEstoqueDialogComponent } from './ajuste-estoque-dialog.component';
 import { ItemFormComponent } from './item-form.component';
 
@@ -59,7 +62,7 @@ function situacao(i: Item): Situacao {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Estoque" [subtitle]="gestor() ? 'Tudo o que é vendido: preços, quantidades e doses' : 'Itens à venda e quantidades atuais'" icon="warehouse">
-      <app-button variant="secondary" icon="refresh" ariaLabel="Atualizar" (click)="estoque.carregar()" />
+      <app-button variant="secondary" icon="refresh" ariaLabel="Atualizar" (click)="recarregar()" />
       @if (gestor()) {
         <app-button variant="secondary" icon="add_shopping_cart" (click)="irParaCompras()">Registrar compra</app-button>
         @if (!formAberto()) {
@@ -93,14 +96,14 @@ function situacao(i: Item): Situacao {
         @for (f of filtros(); track f.id) {
           <button type="button" class="flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
             [class]="filtroAtual() === f.id ? 'border-brand-400 bg-brand-400/15 font-semibold text-brand-300' : 'border-surface-border text-zinc-300 hover:bg-white/5'"
-            [attr.aria-pressed]="filtroAtual() === f.id" (click)="filtroAtual.set(f.id)">
+            [attr.aria-pressed]="filtroAtual() === f.id" (click)="mudarFiltro(f.id)">
             {{ f.label }} <span class="rounded-full bg-white/10 px-1.5 text-xs">{{ f.qtd }}</span>
           </button>
         }
       </div>
     </div>
 
-    <app-data-table [data]="lista()" [columns]="colunas()" [actions]="gestor() ? acoesTpl : undefined"
+    <app-data-table [data]="pag.itens()" [loading]="pag.carregando()" [total]="pag.total()" [pageIndex]="pag.pagina()" [pageSize]="pag.tamanho()" (paginar)="pag.mudar($event)" [columns]="colunas()" [actions]="gestor() ? acoesTpl : undefined"
       [emptyMessage]="estoque.itens().length ? 'Nenhum item neste filtro.' : 'Nenhum item cadastrado ainda: use Novo item ou registre uma compra.'" />
 
     <ng-template #nomeTpl let-i>
@@ -198,26 +201,14 @@ export class EstoqueComponent implements OnInit {
       .reduce((s, i) => s + Math.max(0, i.quantidadeAtual ?? 0) * (i.custoUnitario ?? 0), 0),
   );
 
-  /** Ordem: zerados, abaixo do minimo, demais por unidade, doses; dentro de cada grupo por nome. */
-  protected readonly lista = computed(() => {
-    const t = normalizar(this.busca().trim());
-    const f = this.filtroAtual();
-    const peso: Record<Situacao, number> = { zerado: 0, baixo: 1, ok: 2, livre: 3 };
-    const passa = (i: Item) => {
-      const s = situacao(i);
-      switch (f) {
-        case 'unidade': return i.tipo === 'UNIDADE';
-        case 'dose': return i.tipo === 'DOSE';
-        case 'baixo': return s === 'baixo' || s === 'zerado';
-        case 'zerado': return s === 'zerado';
-        default: return true;
-      }
-    };
-    return this.estoque
-      .itens()
-      .filter((i) => passa(i) && (!t || normalizar(i.nome).includes(t) || normalizar(i.categoria).includes(t)))
-      .sort((a, b) => peso[situacao(a)] - peso[situacao(b)] || a.nome.localeCompare(b.nome));
-  });
+  /**
+   * Tabela paginada no servidor, que aplica a busca, o filtro e a ordem (zerados, abaixo do mínimo,
+   * demais com estoque, venda livre; por nome em cada grupo). Cards e contadores dos filtros
+   * continuam vindo da lista global do EstoqueAlertaService.
+   */
+  protected readonly pag = new EstadoPagina<Item>((page, size) =>
+    this.api.pagina({ page, size, busca: this.busca().trim(), filtro: this.filtroAtual() }),
+  );
 
   private readonly formBox = viewChild<ElementRef<HTMLElement>>('formBox');
   private readonly nomeTpl = viewChild.required<TemplateRef<{ $implicit: Item }>>('nomeTpl');
@@ -251,10 +242,28 @@ export class EstoqueComponent implements OnInit {
     return cols;
   });
 
+  constructor() {
+    // busca no servidor: espera parar de digitar e volta para a primeira página
+    toObservable(this.busca)
+      .pipe(skip(1), debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.pag.primeira());
+  }
+
   ngOnInit(): void {
     const f = this.filtro();
     if (f === 'baixo' || f === 'zerado') this.filtroAtual.set(f);
+    this.recarregar();
+  }
+
+  /** Atualiza a lista global (cards, contadores, alerta do topo) e a página exibida. */
+  protected recarregar(): void {
     this.estoque.carregar();
+    this.pag.carregar();
+  }
+
+  protected mudarFiltro(f: Filtro): void {
+    this.filtroAtual.set(f);
+    this.pag.primeira();
   }
 
   // ---- cadastro (gestores)
@@ -282,7 +291,7 @@ export class EstoqueComponent implements OnInit {
 
   aoSalvar(): void {
     this.fecharForm();
-    this.estoque.carregar();
+    this.recarregar();
   }
 
   excluir(i: Item): void {
@@ -300,7 +309,7 @@ export class EstoqueComponent implements OnInit {
         if (!ok) return;
         this.api.excluir(i.id).subscribe(() => {
           this.toast.success(`${i.nome} excluído.`);
-          this.estoque.carregar();
+          this.recarregar();
         });
       });
   }
@@ -329,7 +338,7 @@ export class EstoqueComponent implements OnInit {
       .subscribe((r) => {
         if (!r) return;
         this.toast.success(`Estoque de ${i.nome} ajustado.`);
-        this.estoque.carregar();
+        this.recarregar();
       });
   }
 }

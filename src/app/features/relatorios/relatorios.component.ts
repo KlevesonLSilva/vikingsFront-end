@@ -22,6 +22,7 @@ import {
   StatCardComponent,
 } from '../../shared/components';
 import { brl, brlEixo, pct, qtd, variacao } from '../../shared/utils/format';
+import { EstadoPagina } from '../../shared/utils/paginacao';
 import { PeriodoFiltro, calcularPeriodo, deIso, rotuloPeriodo, somarDias } from '../../shared/utils/periodo';
 
 const COR_METODO: Record<MetodoCaixa, string> = {
@@ -184,10 +185,10 @@ function paraPeriodo(p: PeriodoFiltro): Periodo {
         </div>
 
         <h2 class="mb-3 text-lg font-semibold text-zinc-50">Produtos vendidos</h2>
-        <app-data-table class="mb-6" [data]="produtos()" [columns]="colunasProdutos" emptyMessage="Nenhuma venda no período." />
+        <app-data-table class="mb-6" [data]="produtosPag.itens()" [loading]="produtosPag.carregando()" [total]="produtosPag.total()" [pageIndex]="produtosPag.pagina()" [pageSize]="produtosPag.tamanho()" (paginar)="produtosPag.mudar($event)" [columns]="colunasProdutos" emptyMessage="Nenhuma venda no período." />
 
         <h2 class="mb-3 text-lg font-semibold text-zinc-50">Perdas registradas</h2>
-        <app-data-table [data]="perdas()" [columns]="colunasPerdas()" emptyMessage="Nenhuma perda no período." />
+        <app-data-table [data]="perdasPag.itens()" [loading]="perdasPag.carregando()" [total]="perdasPag.total()" [pageIndex]="perdasPag.pagina()" [pageSize]="perdasPag.tamanho()" (paginar)="perdasPag.mudar($event)" [columns]="colunasPerdas()" emptyMessage="Nenhuma perda no período." />
       </div>
     }
   `,
@@ -207,8 +208,11 @@ export class RelatoriosComponent implements OnInit {
   protected readonly dre = signal<Dre | null>(null);
   protected readonly dreAnterior = signal<Dre | null>(null);
   protected readonly serie = signal<PontoDiario[]>([]);
+  /** Lista completa: alimenta o gráfico de receita por categoria (a tabela usa produtosPag). */
   protected readonly produtos = signal<ProdutoVendido[]>([]);
-  protected readonly perdas = signal<Perda[]>([]);
+  /** Tabelas paginadas no servidor, no período escolhido. */
+  protected readonly produtosPag = new EstadoPagina<ProdutoVendido>((page, size) => this.api.produtosPagina(this.periodo(), page, size));
+  protected readonly perdasPag = new EstadoPagina<Perda>((page, size) => this.api.perdasPagina(this.periodo(), page, size));
 
   private readonly anterior = computed<Periodo>(() => {
     const { de, ate } = this.periodo();
@@ -309,19 +313,19 @@ export class RelatoriosComponent implements OnInit {
   private carregar(): void {
     const p = this.periodo();
     this.carregando.set(true);
+    this.produtosPag.primeira();
+    this.perdasPag.primeira();
     forkJoin({
       dre: this.api.dre(p),
       anterior: this.api.dre(this.anterior()),
       serie: this.api.serieDiaria(p),
       produtos: this.api.produtos(p),
-      perdas: this.api.perdas(p),
     }).subscribe({
       next: (r) => {
         this.dre.set(r.dre);
         this.dreAnterior.set(r.anterior);
         this.serie.set(r.serie);
         this.produtos.set(r.produtos);
-        this.perdas.set(r.perdas);
         this.estoque.carregar();
         this.carregando.set(false);
       },

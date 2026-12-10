@@ -3,6 +3,16 @@ import { inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { Pagina, ParamsPagina } from '../models/pagina.model';
+
+/** Monta os parâmetros de consulta omitindo nulos e vazios. */
+export function paraParams(params?: Record<string, string | number | null | undefined>): HttpParams {
+  let p = new HttpParams();
+  Object.entries(params ?? {}).forEach(([k, v]) => {
+    if (v !== null && v !== undefined && v !== '') p = p.set(k, String(v));
+  });
+  return p;
+}
 
 /**
  * Base para servicos REST de CRUD.
@@ -16,12 +26,14 @@ export abstract class CrudApi<T, Req> {
     return `${environment.apiUrl}/${this.path}`;
   }
 
+  /** Lista completa (seletores, catálogo). Tabelas usam {@link pagina}. */
   listar(params?: Record<string, string | number | null | undefined>): Observable<T[]> {
-    let p = new HttpParams();
-    Object.entries(params ?? {}).forEach(([k, v]) => {
-      if (v !== null && v !== undefined && v !== '') p = p.set(k, String(v));
-    });
-    return this.http.get<T[]>(this.url, { params: p });
+    return this.http.get<T[]>(this.url, { params: paraParams(params) });
+  }
+
+  /** Uma página da listagem (`GET .../pagina`, Pageable no backend) com os filtros da tela. */
+  pagina(params: ParamsPagina): Observable<Pagina<T>> {
+    return this.http.get<Pagina<T>>(`${this.url}/pagina`, { params: paraParams(params) });
   }
 
   buscar(id: number): Observable<T> {

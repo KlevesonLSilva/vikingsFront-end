@@ -14,7 +14,7 @@ import {
   ProdutoRequest,
   RecargaRequest,
 } from '../models/cadastros.model';
-import { CrudApi } from './crud-api';
+import { CrudApi, paraParams } from './crud-api';
 
 @Injectable({ providedIn: 'root' })
 export class ClienteApi extends CrudApi<Cliente, ClienteRequest> {
@@ -46,6 +46,19 @@ export class InsumoApi extends CrudApi<Insumo, InsumoRequest> {
 @Injectable({ providedIn: 'root' })
 export class LoteCompraApi extends CrudApi<LoteCompra, LoteCompraRequest> {
   protected readonly path = 'lotes-compra';
+
+  /** Totais do histórico filtrado e itens com compra no período (independem da página exibida). */
+  resumo(params: { de?: string | null; ate?: string | null; insumoId?: number | null }): Observable<ResumoCompras> {
+    return this.http.get<ResumoCompras>(`${this.url}/resumo`, { params: paraParams(params) });
+  }
+}
+
+export interface ResumoCompras {
+  /** Número de compras no filtro atual. */
+  quantidade: number;
+  total: number;
+  /** Itens com compra no período (opções do filtro "por item"). */
+  itens: { insumoId: number; nome: string }[];
 }
 
 @Injectable({ providedIn: 'root' })

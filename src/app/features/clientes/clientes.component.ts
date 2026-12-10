@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, TemplateRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,7 +22,8 @@ import {
   SearchInputComponent,
 } from '../../shared/components';
 import { MascaraInputDirective } from '../../shared/directives';
-import { brl, formatarCpf, formatarTelefone, normalizar, telefoneValido } from '../../shared/utils/format';
+import { brl, formatarCpf, formatarTelefone, telefoneValido } from '../../shared/utils/format';
+import { EstadoPagina } from '../../shared/utils/paginacao';
 import { cpfValidator, telefoneValidator } from '../../shared/utils/validators';
 import { SaldoClienteDialogComponent } from './saldo-cliente-dialog.component';
 
@@ -88,10 +91,9 @@ import { SaldoClienteDialogComponent } from './saldo-cliente-dialog.component';
     <app-search-input class="mb-4 max-w-sm" placeholder="Buscar por nome, CPF ou telefone" [(value)]="busca" />
 
     <app-data-table
-      [data]="filtrados()"
+      [data]="pag.itens()" [loading]="pag.carregando()" [total]="pag.total()" [pageIndex]="pag.pagina()" [pageSize]="pag.tamanho()" (paginar)="pag.mudar($event)"
       [columns]="colunas()"
       [actions]="acoesTpl"
-      [loading]="carregando()"
       emptyMessage="Nenhum cliente encontrado."
     />
 
@@ -135,8 +137,8 @@ export class ClientesComponent implements OnInit {
   protected readonly telefoneValido = telefoneValido;
   protected readonly gestor = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE'));
 
-  protected readonly clientes = signal<Cliente[]>([]);
-  protected readonly carregando = signal(false);
+  /** Tabela paginada no servidor; a busca (nome, CPF ou telefone) também é feita lá. */
+  protected readonly pag = new EstadoPagina<Cliente>((page, size) => this.api.pagina({ page, size, busca: this.busca().trim() }));
   protected readonly salvando = signal(false);
   protected readonly formAberto = signal(false);
   protected readonly editando = signal<Cliente | null>(null);
@@ -153,36 +155,21 @@ export class ClientesComponent implements OnInit {
     { key: 'saldoConta', header: 'Saldo', align: 'right', template: this.saldoTpl() },
   ]);
 
-  protected readonly filtrados = computed(() => {
-    const termo = normalizar(this.busca().trim());
-    const digitos = termo.replace(/\D/g, '');
-    if (!termo) return this.clientes();
-    return this.clientes().filter(
-      (c) =>
-        normalizar(c.nome).includes(termo) ||
-        (digitos && (c.cpf.includes(digitos) || (c.telefone ?? '').replace(/\D/g, '').includes(digitos))),
-    );
-  });
-
   protected readonly form = this.fb.group({
     nome: ['', [Validators.required, Validators.maxLength(120)]],
     cpf: ['', [Validators.required, cpfValidator]],
     telefone: ['', telefoneValidator],
   });
 
-  ngOnInit(): void {
-    this.carregar();
+  constructor() {
+    // busca no servidor: espera parar de digitar e volta para a primeira página
+    toObservable(this.busca)
+      .pipe(skip(1), debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.pag.primeira());
   }
 
-  private carregar(): void {
-    this.carregando.set(true);
-    this.api.listar().subscribe({
-      next: (l) => {
-        this.clientes.set(l);
-        this.carregando.set(false);
-      },
-      error: () => this.carregando.set(false),
-    });
+  ngOnInit(): void {
+    this.pag.carregar();
   }
 
   abrirForm(c?: Cliente): void {
@@ -210,7 +197,7 @@ export class ClientesComponent implements OnInit {
         maxWidth: 'calc(100vw - 32px)',
       })
       .afterClosed()
-      .subscribe(() => this.carregar());
+      .subscribe(() => this.pag.carregar());
   }
 
   fecharForm(): void {
@@ -226,11 +213,7 @@ export class ClientesComponent implements OnInit {
     const op = atual ? this.api.atualizar(atual.id, req) : this.api.criar(req);
     op.subscribe({
       next: (salvo) => {
-        this.clientes.update((l) =>
-          (atual ? l.map((x) => (x.id === salvo.id ? salvo : x)) : [...l, salvo]).sort((a, b) =>
-            a.nome.localeCompare(b.nome),
-          ),
-        );
+        this.pag.carregar();
         this.toast.success(`Cliente ${salvo.nome} ${atual ? 'atualizado' : 'cadastrado'}.`);
         this.salvando.set(false);
         this.fecharForm();
@@ -245,7 +228,7 @@ export class ClientesComponent implements OnInit {
       .subscribe((ok) => {
         if (!ok) return;
         this.api.excluir(c.id).subscribe(() => {
-          this.clientes.update((l) => l.filter((x) => x.id !== c.id));
+          this.pag.carregar();
           this.toast.success('Cliente excluído.');
         });
       });
