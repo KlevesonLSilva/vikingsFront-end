@@ -8,6 +8,7 @@ export * from './confirm-dialog/confirm-dialog.component';
 export * from './confirm-dialog/confirm-dialog.service';
 export * from './data-table/data-table.component';
 export * from './filtro-periodo/filtro-periodo.component';
+export * from './lancamentos-item/lancamentos-item.component';
 export * from './mesa-card/mesa-card.component';
 export * from './page-header/page-header.component';
 export * from './produto-card/produto-card.component';

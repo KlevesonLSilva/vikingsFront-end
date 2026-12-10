@@ -13,7 +13,7 @@ import { ContaApi } from '../../core/http/conta-api.service';
 import { Cliente, MovimentoSaldo, TipoMovimentoSaldo } from '../../core/models/cadastros.model';
 import { Conta, METODOS_CAIXA, METODO_ICONE, METODO_LABEL, MetodoCaixa } from '../../core/models/conta.model';
 import { ToastService } from '../../core/toast/toast.service';
-import { ButtonComponent, ConfirmDialogService } from '../../shared/components';
+import { ButtonComponent, ConfirmDialogService, LancamentosItemComponent } from '../../shared/components';
 import { MoedaInputDirective } from '../../shared/directives';
 import { brl } from '../../shared/utils/format';
 
@@ -37,6 +37,7 @@ const TIPO_LABEL: Record<TipoMovimentoSaldo, string> = {
     MatProgressBarModule,
     MatTooltipModule,
     ButtonComponent,
+    LancamentosItemComponent,
     MoedaInputDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -133,11 +134,16 @@ const TIPO_LABEL: Record<TipoMovimentoSaldo, string> = {
                    </p>
                    <ul class="space-y-1">
                      @for (i of c.itens; track i.id) {
-                       <li class="flex items-baseline gap-2 text-zinc-200">
-                         <span class="w-8 shrink-0 tabular-nums text-zinc-400">{{ i.quantidade }}×</span>
-                         <span class="min-w-0 flex-1 truncate">{{ i.produtoNome }}</span>
-                         <span class="shrink-0 text-xs tabular-nums text-zinc-500">{{ brl(i.valorUnitario) }}</span>
-                         <span class="w-20 shrink-0 text-right tabular-nums">{{ brl(i.subtotal) }}</span>
+                       <li class="text-zinc-200">
+                         <div class="flex items-baseline gap-2">
+                           <span class="w-8 shrink-0 tabular-nums text-zinc-400">{{ i.quantidade }}×</span>
+                           <span class="min-w-0 flex-1 truncate">{{ i.produtoNome }}</span>
+                           <span class="shrink-0 text-xs tabular-nums text-zinc-500">{{ brl(i.valorUnitario) }}</span>
+                           <span class="w-20 shrink-0 text-right tabular-nums">{{ brl(i.subtotal) }}</span>
+                         </div>
+                         @if (i.lancamentos?.length) {
+                           <app-lancamentos-item class="mb-1 ml-10 block" [lancamentos]="i.lancamentos!" [produtoNome]="i.produtoNome" />
+                         }
                        </li>
                      } @empty {
                        <li class="text-zinc-500">Conta sem itens.</li>

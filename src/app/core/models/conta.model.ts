@@ -20,7 +20,20 @@ export const METODO_ICONE: Record<MetodoPagamento, string> = {
   SALDO: 'account_balance_wallet',
 };
 
+export type TipoLancamento = 'LANCAMENTO' | 'ESTORNO' | 'PERDA';
+
+/** Histórico de um item: cada lançamento (ou remoção parcial) com horário e usuário. */
+export interface LancamentoItem {
+  id: number;
+  tipo: TipoLancamento;
+  quantidade: number;
+  data: string;
+  usuarioNome: string;
+}
+
 export interface ItemConta {
+  /** Vazio na listagem de contas e em itens lançados antes de o histórico existir. */
+  lancamentos?: LancamentoItem[];
   id: number;
   produtoId: number;
   produtoNome: string;

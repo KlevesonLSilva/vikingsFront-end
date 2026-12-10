@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -23,6 +24,7 @@ import {
   BadgeComponent,
   ButtonComponent,
   ConfirmDialogService,
+  LancamentosItemComponent,
 } from '../../shared/components';
 import { brl } from '../../shared/utils/format';
 import { CatalogoProdutosComponent } from './catalogo-produtos.component';
@@ -40,6 +42,7 @@ import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.c
     MatTooltipModule,
     BadgeComponent,
     ButtonComponent,
+    LancamentosItemComponent,
     PagamentoPanelComponent,
     CatalogoProdutosComponent,
   ],
@@ -103,13 +106,28 @@ import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.c
 
             <ul class="flex-1 divide-y divide-surface-border overflow-y-auto">
               @for (i of c.itens; track i.id) {
-                <li class="flex items-center gap-2 px-4 py-3">
-                  <div class="min-w-0 flex-1">
-                    <p class="truncate font-medium text-zinc-100">
-                      <span class="text-brand-300">{{ i.quantidade }}×</span> {{ i.produtoNome }}
-                    </p>
-                    <p class="text-xs text-zinc-500">{{ brl(i.valorUnitario) }} cada</p>
-                  </div>
+                <li class="px-4 py-3">
+                 <div class="flex items-center gap-2">
+                  @if (i.lancamentos?.length) {
+                    <button type="button" class="min-w-0 flex-1 rounded text-left hover:bg-white/5"
+                      [attr.aria-expanded]="historico() === i.id" [attr.aria-label]="'Ver horários de ' + i.produtoNome"
+                      matTooltip="Ver horários dos lançamentos" (click)="historico.set(historico() === i.id ? null : i.id)">
+                      <p class="truncate font-medium text-zinc-100">
+                        <span class="text-brand-300">{{ i.quantidade }}×</span> {{ i.produtoNome }}
+                      </p>
+                      <p class="flex items-center text-xs text-zinc-500">
+                        {{ brl(i.valorUnitario) }} cada
+                        <mat-icon class="!h-4 !w-4 !text-[16px]" aria-hidden="true">{{ historico() === i.id ? 'expand_less' : 'schedule' }}</mat-icon>
+                      </p>
+                    </button>
+                  } @else {
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate font-medium text-zinc-100">
+                        <span class="text-brand-300">{{ i.quantidade }}×</span> {{ i.produtoNome }}
+                      </p>
+                      <p class="text-xs text-zinc-500">{{ brl(i.valorUnitario) }} cada</p>
+                    </div>
+                  }
                   <span class="font-semibold text-zinc-50">{{ brl(i.subtotal) }}</span>
                   @if (c.status === 'ABERTA') {
                     <button type="button" class="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 hover:bg-white/5"
@@ -121,6 +139,10 @@ import { RemocaoItem, RemoverItemDialogComponent } from './remover-item-dialog.c
                       <mat-icon>delete</mat-icon>
                     </button>
                   }
+                 </div>
+                 @if (historico() === i.id && i.lancamentos?.length) {
+                   <app-lancamentos-item class="mt-2 block" [lancamentos]="i.lancamentos!" [produtoNome]="i.produtoNome" />
+                 }
                 </li>
               } @empty {
                 <li class="px-4 py-10 text-center text-sm text-zinc-500">Toque em um produto para adicioná-lo.</li>
@@ -182,6 +204,8 @@ export class PdvContaComponent implements OnDestroy {
   private readonly comandaRef = viewChild<ElementRef<HTMLElement>>('comanda');
 
   protected readonly conta = this.store.conta;
+  /** Item da comanda com o histórico de horários aberto. */
+  protected readonly historico = signal<number | null>(null);
   protected readonly titulo = computed(() => {
     const c = this.conta();
     return c ? tituloConta(c) : '';
