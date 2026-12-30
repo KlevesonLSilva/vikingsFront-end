@@ -21,14 +21,15 @@ import { brl } from '../../utils/format';
       [attr.aria-label]="titulo() + ', total ' + total()"
       (click)="abrir.emit()"
     >
-      <div class="flex items-start justify-between gap-2">
+      <!-- O nome ocupa a linha inteira; a situação vai embaixo para não espremer o nome -->
+      <div class="min-w-0">
         <div class="flex min-w-0 items-center gap-2">
           <mat-icon class="shrink-0" [class]="conta().tipo === 'MEMBRO' ? 'text-sky-300' : 'text-brand-300'">
             {{ conta().tipo === 'MEMBRO' ? 'badge' : 'table_restaurant' }}
           </mat-icon>
-          <span class="truncate text-lg font-bold text-zinc-50">{{ titulo() }}</span>
+          <span class="truncate text-lg font-bold text-zinc-50" [attr.title]="titulo()">{{ titulo() }}</span>
         </div>
-        <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" [class]="statusClasse()">{{ statusTexto() }}</span>
+        <span class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-medium" [class]="statusClasse()">{{ statusTexto() }}</span>
       </div>
       <div class="flex items-end justify-between">
         <div class="text-sm text-zinc-400">
