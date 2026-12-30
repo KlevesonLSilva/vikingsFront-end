@@ -58,7 +58,8 @@ export interface DataTableColumn<T> {
           }
 
           <tr mat-header-row *matHeaderRowDef="colunasVisiveis()"></tr>
-          <tr mat-row *matRowDef="let row; columns: colunasVisiveis()" class="hover:bg-white/[0.03]"></tr>
+          <tr mat-row *matRowDef="let row; columns: colunasVisiveis()" class="hover:bg-white/[0.03]"
+            [class.cursor-pointer]="clicavel()" (click)="clicavel() && linha.emit(row)"></tr>
         </table>
       </div>
 
@@ -83,6 +84,9 @@ export class DataTableComponent<T> {
   readonly actions = input<TemplateRef<{ $implicit: T }>>();
   readonly loading = input(false);
   readonly emptyMessage = input('Nenhum registro encontrado.');
+  /** Linha inteira clicável: emite (linha). Mantenha também um botão em [actions] para quem usa teclado. */
+  readonly clicavel = input(false);
+  readonly linha = output<T>();
 
   /**
    * Paginação no servidor: informe o total de registros para exibir o paginador; [data] é só a página

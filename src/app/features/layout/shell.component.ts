@@ -27,6 +27,7 @@ const GESTORES: Perfil[] = ['ROLE_ADMIN', 'ROLE_GERENTE'];
 const NAV: NavItem[] = [
   { label: 'Início', icon: 'home', link: '/inicio' },
   { label: 'PDV', icon: 'point_of_sale', link: '/pdv' },
+  { label: 'Contas fechadas', icon: 'receipt_long', link: '/contas', perfis: ['ROLE_ADMIN', 'ROLE_GERENTE', 'ROLE_CAIXA'] },
   { label: 'Estoque', icon: 'warehouse', link: '/estoque' },
   { label: 'Compras', icon: 'shopping_cart', link: '/compras', perfis: GESTORES },
   { label: 'Membros', icon: 'badge', link: '/clientes' },

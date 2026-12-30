@@ -77,6 +77,24 @@ export interface Conta {
   clienteSaldo: number | null;
 }
 
+/** Linha do histórico de contas encerradas (o detalhe vem de `ContaApi.buscar`). */
+export interface ContaResumo {
+  id: number;
+  tipo: TipoConta;
+  status: StatusConta;
+  identificacaoMesa: string | null;
+  clienteNome: string | null;
+  abertaPorNome: string;
+  dataAbertura: string;
+  dataFechamento: string;
+  quantidadeItens: number;
+  totalVenda: number;
+  totalPago: number;
+  saldoRestante: number;
+  /** Formas de pagamento usadas, sem repetição. */
+  metodos: MetodoPagamento[];
+}
+
 export interface AlertaEstoque {
   insumoId: number;
   insumoNome: string;

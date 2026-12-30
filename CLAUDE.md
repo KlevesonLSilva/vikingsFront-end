@@ -47,6 +47,13 @@ Toda `app-data-table` de tela é paginada pelo backend (`GET .../pagina`, `Pagea
 - Totais e opções que dependiam da lista inteira vêm de endpoint próprio (`LoteCompraApi.resumo` em Compras).
 - `CrudApi.listar()` (lista completa) continua para seletores, catálogo do PDV, `EstoqueAlertaService` e gráficos.
 
+### Contas fechadas (histórico)
+`features/contas/contas-fechadas` (menu "Contas fechadas", rota `/contas`, sem garçom) lista contas FECHADA/PAGA via
+`ContaApi.pagina`, com filtro de período (pelo fechamento), tipo, situação e busca. Clicar na linha (`[clicavel]` +
+`(linha)` do `app-data-table`) abre `conta-detalhe-dialog`, somente leitura: produtos com `app-lancamentos-item`,
+pagamentos e totais (`ContaApi.buscar`). Templates de coluna recebem a linha como `any`: indexar um `Record` tipado
+dentro deles não compila — use uma função do componente (ver `labelDe`/`iconeDe`).
+
 ### Formulários das telas de lista
 Estoque, Membros e Usuários editam num card no topo da página, não em diálogo. Como a linha clicada quase sempre está
 fora da vista, `abrirForm()` termina com `afterNextRender(() => this.mostrarForm(), { injector })`, que rola até o card

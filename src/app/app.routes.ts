@@ -40,6 +40,13 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pdv/pdv-conta.component').then((m) => m.PdvContaComponent),
       },
       {
+        path: 'contas',
+        title: 'Contas fechadas · Vikings Bar',
+        canActivate: [roleGuard],
+        data: { roles: ['ROLE_ADMIN', 'ROLE_GERENTE', 'ROLE_CAIXA'] },
+        loadComponent: () => import('./features/contas/contas-fechadas.component').then((m) => m.ContasFechadasComponent),
+      },
+      {
         path: 'estoque',
         title: 'Estoque · Vikings Bar',
         loadComponent: () => import('./features/estoque/estoque.component').then((m) => m.EstoqueComponent),

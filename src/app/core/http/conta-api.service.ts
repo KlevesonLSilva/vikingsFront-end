@@ -3,7 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AbrirContaRequest, Conta, MetodoPagamento, OperacaoConta, StatusConta, VendaDiretaRequest } from '../models/conta.model';
+import { AbrirContaRequest, Conta, ContaResumo, MetodoPagamento, OperacaoConta, StatusConta, VendaDiretaRequest } from '../models/conta.model';
+import { Pagina, ParamsPagina } from '../models/pagina.model';
+import { paraParams } from './crud-api';
 
 @Injectable({ providedIn: 'root' })
 export class ContaApi {
@@ -12,6 +14,11 @@ export class ContaApi {
 
   listar(status: StatusConta): Observable<Conta[]> {
     return this.http.get<Conta[]>(this.url, { params: { status } });
+  }
+
+  /** Histórico de contas encerradas (fechadas e pagas): filtros `status`, `tipo`, `de`, `ate` e `busca`. */
+  pagina(params: ParamsPagina): Observable<Pagina<ContaResumo>> {
+    return this.http.get<Pagina<ContaResumo>>(`${this.url}/pagina`, { params: paraParams(params) });
   }
 
   buscar(id: number): Observable<Conta> {
