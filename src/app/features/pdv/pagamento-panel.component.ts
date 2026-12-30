@@ -55,7 +55,7 @@ type ModoValor = 'restante' | 'dividir' | 'valor';
 
       @if (conta().status === 'FECHADA') {
         <p class="mb-2 text-sm text-zinc-300">Forma de pagamento</p>
-        <div class="mb-4 grid gap-2" [class.grid-cols-2]="metodos().length > 3" [class.grid-cols-3]="metodos().length === 3"
+        <div class="mb-4 grid gap-2" [class.grid-cols-2]="metodos().length === 4" [class.grid-cols-3]="metodos().length !== 4"
           role="radiogroup" aria-label="Forma de pagamento">
           @for (m of metodos(); track m) {
             <button type="button" role="radio" [attr.aria-checked]="metodo() === m" [disabled]="m === 'SALDO' && saldoCliente() <= 0"
@@ -137,8 +137,14 @@ type ModoValor = 'restante' | 'dividir' | 'valor';
           }
         }
 
+        @if (metodo() === 'VISITANTE') {
+          <p class="mb-3 rounded-lg border border-brand-400/40 bg-brand-400/10 px-3 py-2 text-sm text-brand-200">
+            Cortesia: ninguém paga esse valor. Ele não conta como venda; o custo dos itens entra no relatório como despesa com visitantes.
+          </p>
+        }
+
         <app-button size="lg" icon="check_circle" [fullWidth]="true" [loading]="salvando()" [disabled]="!podePagar()" (click)="pagar()">
-          Registrar {{ brl(valorEfetivo()) }}
+          {{ metodo() === 'VISITANTE' ? 'Fechar como visitante' : 'Registrar' }} {{ brl(valorEfetivo()) }}
         </app-button>
 
         <!-- Conta avulsa reabre só sem pagamentos; conta de membro pode reabrir com pagamento parcial -->
@@ -170,13 +176,16 @@ export class PagamentoPanelComponent {
 
   protected readonly brl = brl;
   /** Saldo (crédito pré-pago) só aparece em conta de membro. */
-  protected readonly metodos = computed<MetodoPagamento[]>(() =>
-    this.conta().tipo === 'MEMBRO' ? [...METODOS_CAIXA, 'SALDO'] : [...METODOS_CAIXA],
-  );
+  protected readonly gestor = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE'));
+  /** Visitante (cortesia) só aparece para gerente e administrador. */
+  protected readonly metodos = computed<MetodoPagamento[]>(() => [
+    ...METODOS_CAIXA,
+    ...(this.conta().tipo === 'MEMBRO' ? (['SALDO'] as const) : []),
+    ...(this.gestor() ? (['VISITANTE'] as const) : []),
+  ]);
   protected readonly label = METODO_LABEL;
   protected readonly icone = METODO_ICONE;
   protected readonly notas = [20, 50, 100, 200];
-  protected readonly gestor = computed(() => this.auth.temPerfil('ROLE_ADMIN', 'ROLE_GERENTE'));
 
   protected readonly modos: { id: ModoValor; label: string; icone: string }[] = [
     { id: 'restante', label: 'Restante', icone: 'done_all' },
@@ -264,7 +273,7 @@ export class PagamentoPanelComponent {
           this.toast.success(`Conta quitada!${msgTroco}`);
           this.quitada.emit();
         } else {
-          this.toast.success(`${brl(valor)} recebido. Restam ${brl(c.saldoRestante)}.${msgTroco}`);
+          this.toast.success(`${brl(valor)} ${metodo === 'VISITANTE' ? 'lançado como visitante' : 'recebido'}. Restam ${brl(c.saldoRestante)}.${msgTroco}`);
         }
       },
       error: () => this.salvando.set(false),

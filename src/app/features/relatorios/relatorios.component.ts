@@ -91,7 +91,7 @@ function paraPeriodo(p: PeriodoFiltro): Periodo {
 
         <!-- Grafico + DRE -->
         <div class="mb-6 grid gap-4 lg:grid-cols-3">
-          <app-card class="lg:col-span-2" title="Receita × Custo por dia" subtitle="Custo = CMV + perdas. Passe o mouse ou use as setas para ver cada dia.">
+          <app-card class="lg:col-span-2" title="Receita × Custo por dia" subtitle="Custo = CMV + perdas + visitantes. Passe o mouse ou use as setas para ver cada dia.">
             <div class="mb-2 flex justify-end">
               <div class="inline-flex rounded-lg border border-surface-border p-0.5 text-sm" role="tablist" aria-label="Visualização">
                 <button type="button" role="tab" class="rounded-md px-3 py-1" [attr.aria-selected]="!verTabela()"
@@ -108,12 +108,12 @@ function paraPeriodo(p: PeriodoFiltro): Periodo {
                 <table class="w-full text-sm">
                   <thead class="sticky top-0 bg-surface text-left text-zinc-400">
                     <tr><th class="py-2 font-medium">Dia</th><th class="text-right font-medium">Receita</th><th class="text-right font-medium">CMV</th>
-                      <th class="text-right font-medium">Perdas</th><th class="text-right font-medium">Lucro</th><th class="text-right font-medium">Contas</th></tr>
+                      <th class="text-right font-medium">Perdas</th><th class="text-right font-medium">Visitantes</th><th class="text-right font-medium">Lucro</th><th class="text-right font-medium">Contas</th></tr>
                   </thead>
                   <tbody class="divide-y divide-white/5 tabular-nums text-zinc-200">
                     @for (p of serie(); track p.data) {
                       <tr><td class="py-1.5">{{ dataCurta(p.data) }}</td><td class="text-right">{{ brl(p.receita) }}</td><td class="text-right">{{ brl(p.custo) }}</td>
-                        <td class="text-right">{{ brl(p.perdas) }}</td><td class="text-right">{{ brl(p.lucro) }}</td><td class="text-right">{{ p.contas }}</td></tr>
+                        <td class="text-right">{{ brl(p.perdas) }}</td><td class="text-right">{{ brl(p.visitantes) }}</td><td class="text-right">{{ brl(p.lucro) }}</td><td class="text-right">{{ p.contas }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -131,6 +131,8 @@ function paraPeriodo(p: PeriodoFiltro): Periodo {
                   <td class="text-right text-zinc-50">−{{ brl(d.cmv) }}</td><td class="text-right text-zinc-500">{{ pctDe(d.cmv, d.receitaBruta) }}</td></tr>
                 <tr><th scope="row" class="py-1.5 text-left font-normal text-zinc-300">(−) Perdas e desperdícios</th>
                   <td class="text-right text-zinc-50">−{{ brl(d.perdas) }}</td><td class="text-right text-zinc-500">{{ pctDe(d.perdas, d.receitaBruta) }}</td></tr>
+                <tr><th scope="row" class="py-1.5 text-left font-normal text-zinc-300">(−) Despesa visitantes (custo)</th>
+                  <td class="text-right text-zinc-50">−{{ brl(d.despesaVisitantes) }}</td><td class="text-right text-zinc-500">{{ pctDe(d.despesaVisitantes, d.receitaBruta) }}</td></tr>
                 <tr class="border-t border-surface-border"><th scope="row" class="py-2 text-left font-semibold text-zinc-50">(=) Lucro bruto</th>
                   <td class="text-right font-semibold text-zinc-50">{{ brl(d.lucroBruto) }}</td><td class="text-right text-zinc-400">{{ pct(d.margemBruta) }}</td></tr>
               </tbody>
@@ -231,7 +233,7 @@ export class RelatoriosComponent implements OnInit {
   );
   protected readonly seriesGrafico = computed<LineSeries[]>(() => [
     { id: 'receita', nome: 'Receita', cor: 'var(--viz-series-1)', valores: this.serie().map((p) => p.receita) },
-    { id: 'custo', nome: 'Custo (CMV + perdas)', cor: 'var(--viz-series-2)', valores: this.serie().map((p) => p.custo + p.perdas) },
+    { id: 'custo', nome: 'Custo (CMV + perdas + visitantes)', cor: 'var(--viz-series-2)', valores: this.serie().map((p) => p.custo + p.perdas + p.visitantes) },
   ]);
   protected readonly extrasGrafico = computed(() => [{ nome: 'Lucro', valores: this.serie().map((p) => p.lucro) }]);
 

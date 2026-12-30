@@ -14,6 +14,8 @@ export interface Dre {
   receitaBruta: number;
   cmv: number;
   perdas: number;
+  /** Custo das contas dadas de presente (pagamentos VISITANTE); elas não entram na receita nem no CMV. */
+  despesaVisitantes: number;
   lucroBruto: number;
   margemBruta: number | null;
   quantidadeContas: number;
@@ -42,6 +44,7 @@ export interface PontoDiario {
   receita: number;
   custo: number;
   perdas: number;
+  visitantes: number;
   lucro: number;
   contas: number;
 }
